@@ -28,6 +28,10 @@ class ApiError(Exception):
         self.headers = headers
 
 
+def unauthorized(message: str = "Требуется авторизация") -> ApiError:
+    return ApiError(401, "unauthorized", message, {"WWW-Authenticate": "Bearer"})
+
+
 def error_response(
     status_code: int,
     code: str,

@@ -1,11 +1,16 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    jwt_secret: str = Field(min_length=32)
+    access_token_ttl_seconds: int = Field(default=3600, gt=0)
+    cookie_secure: bool = True
 
     database_url: str | None = None
     postgres_host: str = "localhost"
