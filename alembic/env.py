@@ -3,6 +3,7 @@ from sqlalchemy import create_engine
 
 from app.core.config import get_settings
 from app.db.base import Base
+from app.models import user  # noqa: F401  (registers the table in Base.metadata)
 
 target_metadata = Base.metadata
 database_url = get_settings().sqlalchemy_url
