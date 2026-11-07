@@ -47,7 +47,7 @@ function Catalog() {
 											{track.cover_url ? (
 												<img
 													src={track.cover_url}
-													alt={'Обложка: ${track.title}'}
+													alt={`Обложка: ${track.title}`}
 													loading="lazy"
 												/>
 											) : (
