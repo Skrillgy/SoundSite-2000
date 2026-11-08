@@ -1,6 +1,7 @@
 from uuid import UUID
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from tests.conftest import CREDENTIALS
 
@@ -21,13 +22,21 @@ def test_duplicate_email_returns_409(client, registered_user):
     response = client.post(URL, json=CREDENTIALS)
 
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "email_already_registered"
+    assert response.json()["error"]["code"] == "EMAIL_ALREADY_EXISTS"
 
 
 def test_email_uniqueness_ignores_case(client, registered_user):
     response = client.post(URL, json={**CREDENTIALS, "email": "USER@example.com"})
 
     assert response.status_code == 409
+
+
+def test_other_integrity_error_is_not_reported_as_duplicate(client, monkeypatch):
+    # password_hash is NOT NULL: this is an integrity error unrelated to the email.
+    monkeypatch.setattr("app.api.auth.hash_password", lambda _: None)
+
+    with pytest.raises(IntegrityError, match="NOT NULL"):
+        client.post(URL, json=CREDENTIALS)
 
 
 @pytest.mark.parametrize(
