@@ -32,6 +32,13 @@ def unauthorized(message: str = "Требуется авторизация") -> 
     return ApiError(401, "unauthorized", message, {"WWW-Authenticate": "Bearer"})
 
 
+def invalid_credentials() -> ApiError:
+    # One response for an unknown email and a wrong password: it must not reveal which one.
+    return ApiError(
+        401, "INVALID_CREDENTIALS", "Неверный email или пароль", {"WWW-Authenticate": "Bearer"}
+    )
+
+
 def error_response(
     status_code: int,
     code: str,

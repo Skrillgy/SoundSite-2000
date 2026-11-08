@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import ACCESS_TOKEN_COOKIE, DbSession
 from app.core.config import get_settings
-from app.core.errors import ApiError, unauthorized
+from app.core.errors import ApiError, invalid_credentials
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import LoginRequest, RegisterRequest, TokenResponse, UserResponse
@@ -28,7 +28,7 @@ def register(payload: RegisterRequest, db: DbSession) -> User:
 def login(payload: LoginRequest, response: Response, db: DbSession) -> TokenResponse:
     user = db.scalar(select(User).where(User.email == payload.email))
     if not verify_password(payload.password, user.password_hash if user else None):
-        raise unauthorized("Неверный email или пароль")
+        raise invalid_credentials()
 
     settings = get_settings()
     token = create_access_token(user.id)

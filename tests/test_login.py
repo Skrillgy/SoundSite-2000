@@ -21,9 +21,9 @@ def login(client):
     return response
 
 
-def assert_unauthorized(response):
+def assert_unauthorized(response, code="unauthorized"):
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "unauthorized"
+    assert response.json()["error"]["code"] == code
     assert response.headers["www-authenticate"] == "Bearer"
 
 
@@ -49,7 +49,7 @@ def test_login_sets_protected_cookie(client, registered_user):
 def test_wrong_password_returns_401(client, registered_user):
     response = client.post(LOGIN_URL, json={**CREDENTIALS, "password": "wrong-password"})
 
-    assert_unauthorized(response)
+    assert_unauthorized(response, code="INVALID_CREDENTIALS")
     assert "set-cookie" not in response.headers
 
 
@@ -57,6 +57,8 @@ def test_unknown_email_gets_same_response_as_wrong_password(client, registered_u
     wrong_password = client.post(LOGIN_URL, json={**CREDENTIALS, "password": "wrong-password"})
     unknown_email = client.post(LOGIN_URL, json={**CREDENTIALS, "email": "nobody@example.com"})
 
+    assert_unauthorized(unknown_email, code="INVALID_CREDENTIALS")
+    assert "set-cookie" not in unknown_email.headers
     assert unknown_email.status_code == wrong_password.status_code
     assert unknown_email.json() == wrong_password.json()
 
