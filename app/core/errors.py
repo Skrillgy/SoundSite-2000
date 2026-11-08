@@ -1,6 +1,9 @@
 """The single place that defines the API error format:
 
-{"error": {"code": "...", "message": "...", "details": [{"field": "...", "message": "..."}]}}
+{"error": {"code": "...", "message": "...", "details": {...}}}
+
+"details" is always a JSON object: {} when there is nothing to add,
+{"<field>": "<message>"} for validation errors.
 """
 import logging
 
@@ -32,12 +35,12 @@ def error_response(
     status_code: int,
     code: str,
     message: str,
-    details: list[dict[str, str]] | None = None,
+    details: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
-        content={"error": {"code": code, "message": message, "details": details or []}},
+        content={"error": {"code": code, "message": message, "details": details or {}}},
         headers=headers,
     )
 
@@ -48,13 +51,11 @@ async def handle_api_error(_: Request, exc: ApiError) -> JSONResponse:
 
 async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
     # Only the location and message are returned: "input" may contain the password.
-    details = [
-        {
-            "field": ".".join(str(part) for part in error["loc"] if part != "body"),
-            "message": error["msg"],
-        }
-        for error in exc.errors()
-    ]
+    details: dict[str, str] = {}
+    for error in exc.errors():
+        field = ".".join(str(part) for part in error["loc"] if part != "body") or "body"
+        # Several errors on one field are joined so none of them is lost.
+        details[field] = f"{details[field]}; {error['msg']}" if field in details else error["msg"]
     return error_response(400, "validation_error", "Некорректные данные запроса", details)
 
 
