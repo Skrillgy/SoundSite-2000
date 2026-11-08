@@ -1,11 +1,10 @@
 import json
-import os
 import re
 import sys
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.db.session import get_engine
 from app.models.track import Track
 
 FIELDS = ["id", "title", "artist", "album", "genre", "duration_ms",
@@ -54,8 +53,7 @@ def main():
     with open(sys.argv[1], encoding="utf-8") as file:
         items = json.load(file)
 
-    engine = create_engine(os.environ["DATABASE_URL"])
-    with Session(engine) as session:
+    with Session(get_engine()) as session:
         stats = import_tracks(session, items)
 
     print(
