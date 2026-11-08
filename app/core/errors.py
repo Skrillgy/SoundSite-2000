@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
-HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed"}
+HTTP_ERROR_CODES = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}
 
 
 class ApiError(Exception):
@@ -56,17 +56,17 @@ async def handle_validation_error(_: Request, exc: RequestValidationError) -> JS
         field = ".".join(str(part) for part in error["loc"] if part != "body") or "body"
         # Several errors on one field are joined so none of them is lost.
         details[field] = f"{details[field]}; {error['msg']}" if field in details else error["msg"]
-    return error_response(400, "validation_error", "Некорректные данные запроса", details)
+    return error_response(400, "VALIDATION_ERROR", "Некорректные данные запроса", details)
 
 
 async def handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-    code = HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+    code = HTTP_ERROR_CODES.get(exc.status_code, "HTTP_ERROR")
     return error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
 
 
 async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled error", exc_info=exc)
-    return error_response(500, "internal_error", "Внутренняя ошибка сервера")
+    return error_response(500, "INTERNAL_ERROR", "Внутренняя ошибка сервера")
 
 
 def register_error_handlers(app: FastAPI) -> None:

@@ -52,7 +52,7 @@ def test_unexpected_error_returns_500(client, monkeypatch):
 
     assert response.status_code == 500
     error = response.json()["error"]
-    assert error["code"] == "internal_error"
+    assert error["code"] == "INTERNAL_ERROR"
     assert error["details"] == {}
 
 
@@ -70,7 +70,7 @@ def test_invalid_payload_returns_400(client, payload, fields):
 
     assert response.status_code == 400
     error = response.json()["error"]
-    assert error["code"] == "validation_error"
+    assert error["code"] == "VALIDATION_ERROR"
     assert isinstance(error["details"], dict)
     assert set(error["details"]) == fields
     assert all(isinstance(message, str) and message for message in error["details"].values())
@@ -81,7 +81,7 @@ def test_malformed_json_returns_400(client):
 
     assert response.status_code == 400
     error = response.json()["error"]
-    assert error["code"] == "validation_error"
+    assert error["code"] == "VALIDATION_ERROR"
     assert isinstance(error["details"], dict)
 
 
