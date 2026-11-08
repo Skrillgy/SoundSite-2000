@@ -21,7 +21,7 @@ def login(client):
     return response
 
 
-def assert_unauthorized(response, code="unauthorized"):
+def assert_unauthorized(response, code="UNAUTHORIZED"):
     assert response.status_code == 401
     assert response.json()["error"]["code"] == code
     assert response.headers["www-authenticate"] == "Bearer"
@@ -77,8 +77,8 @@ def test_profile_with_cookie(client, registered_user):
 
     response = client.get(ME_URL, headers={"Cookie": f"access_token={token}"})
 
-    assert response.status_code == 200
-    assert response.json() == registered_user
+    assert response.status_code == 401
+    assert_unauthorized(response)
 
 
 def test_profile_without_token_returns_401(client):

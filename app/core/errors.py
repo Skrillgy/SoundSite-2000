@@ -29,7 +29,7 @@ class ApiError(Exception):
 
 
 def unauthorized(message: str = "Требуется авторизация") -> ApiError:
-    return ApiError(401, "unauthorized", message, {"WWW-Authenticate": "Bearer"})
+    return ApiError(401, "UNAUTHORIZED", message, {"WWW-Authenticate": "Bearer"})
 
 
 def invalid_credentials() -> ApiError:
