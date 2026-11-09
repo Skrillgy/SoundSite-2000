@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.models.user import User
 
 # Set by /auth/login; protected endpoints do not read it and require the Bearer header.
-ACCESS_TOKEN_COOKIE = "access_token"
+ACCESS_TOKEN_COOKIE = "SoundSite2000_audio"
 
 bearer_scheme = HTTPBearer(auto_error=False)
 

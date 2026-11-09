@@ -38,8 +38,9 @@ def test_login_returns_token(client, registered_user):
 def test_login_sets_protected_cookie(client, registered_user):
     response = login(client)
 
-    cookie = response.headers["set-cookie"].lower()
-    assert cookie.startswith("access_token=")
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith("SoundSite2000_audio=")
+    cookie = cookie.lower()
     assert "httponly" in cookie
     assert "secure" in cookie
     assert "samesite=lax" in cookie
@@ -75,7 +76,7 @@ def test_profile_with_valid_token(client, registered_user):
 def test_profile_with_cookie(client, registered_user):
     token = login(client).json()["access_token"]
 
-    response = client.get(ME_URL, headers={"Cookie": f"access_token={token}"})
+    response = client.get(ME_URL, headers={"Cookie": f"SoundSite2000_audio={token}"})
 
     assert response.status_code == 401
     assert_unauthorized(response)
@@ -113,7 +114,7 @@ def test_invalid_header_is_not_replaced_by_valid_cookie(client, registered_user)
     token = login(client).json()["access_token"]
 
     response = client.get(
-        ME_URL, headers={**bearer("garbage"), "Cookie": f"access_token={token}"}
+        ME_URL, headers={**bearer("garbage"), "Cookie": f"SoundSite2000_audio={token}"}
     )
 
     assert_unauthorized(response)
