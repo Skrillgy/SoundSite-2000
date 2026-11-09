@@ -1,3 +1,8 @@
+import os
+
+os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256"
+os.environ["COOKIE_SECURE"] = "true"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
