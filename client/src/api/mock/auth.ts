@@ -16,20 +16,29 @@ type MockUser = {
 const users: MockUser[] = []
 const tokens = new Map<string, { userId: string; expiresAt: number }>()
 
-export async function mockRegister(
-    data: RegisterRequest,
-): Promise<UserResponse> {
-    if (!data.email || !data.password) {
+// c function до const existingUser = users.find((user) => user.email === email) с помощью ИИ (Виновник - Skrillgy)
+function validateCredentials(data: LoginRequest, minPasswordLength: number): string {
+    const email = data.email.trim().toLowerCase()
+    const passwordLength = [...data.password].length
+
+    if (
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) ||
+        passwordLength < minPasswordLength ||
+        passwordLength > 128
+    ) {
         throw new ApiClientError(
             400,
             'VALIDATION_ERROR',
-            'Email и пароль обязательны',
+            'Некорректный email или пароль'
         )
     }
 
-    const existingUser = users.find(
-        (user) => user.email === data.email,
-    )
+    return email
+}
+
+export async function mockRegister(data: RegisterRequest): Promise<UserResponse> {
+    const email = validateCredentials(data, 8)
+    const existingUser = users.find((user) => user.email === email)
 
     if (existingUser) {
         throw new ApiClientError(
@@ -41,7 +50,7 @@ export async function mockRegister(
 
     const user: MockUser = {
         id: crypto.randomUUID(),
-        email: data.email,
+        email: email,
         password: data.password,
     }
 
@@ -56,9 +65,10 @@ export async function mockRegister(
 export async function mockLogin(
     data: LoginRequest,
 ): Promise<TokenResponse> {
+    const email = validateCredentials(data, 1)
     const user = users.find(
         (item) =>
-            item.email === data.email &&
+            item.email === email &&
             item.password === data.password,
     )
 
