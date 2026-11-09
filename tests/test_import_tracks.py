@@ -48,3 +48,18 @@ def test_changed_track_is_updated(session):
     assert stats["updated"] == 1
     assert session.get(Track, "track-001").title == "New Title"
     assert count_tracks(session) == 3
+
+def test_import_skips_invalid_values_and_continues(session):
+    track = TRACKS[0]
+    invalid = [
+        dict(track, id=123),
+        dict(track, title="x" * 256),
+        dict(track, album=["bad"]),
+        dict(track, duration_ms=2_147_483_648),
+        dict(track, title="bad\x00title")
+    ]
+
+    stats = import_tracks(session, [*invalid, track])
+
+    assert stats == {"added": 1, "updated": 0, "unchanged": 0, "skipped": 5}
+    assert count_tracks(session) == 1

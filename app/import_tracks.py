@@ -13,16 +13,31 @@ REQUIRED = ["id", "title", "artist", "genre", "duration_ms",
             "audio_file", "license", "license_url", "source_url"]
 ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
+TEXT_LIMITS = {
+    field: Track.__table__.columns[field].type.length
+    for field in FIELDS
+    if field != "duration_ms"
+}
+
 
 def is_valid(item):
     if not isinstance(item, dict):
         return False
     if any(not item.get(field) for field in REQUIRED):
         return False
-    if not ID_PATTERN.fullmatch(str(item["id"])):
+
+    for field, max_length in TEXT_LIMITS.items():
+        value = item.get(field)
+        if value is not None and(
+            not isinstance(value, str) or len(value) > max_length or "\x00" in value
+        ):
+            return False
+
+    if ID_PATTERN.fullmatch(item["id"]) is None:
         return False
+
     duration = item["duration_ms"]
-    return isinstance(duration, int) and not isinstance(duration, bool) and duration > 0
+    return type(duration) is int and 0 < duration <= 2_147_483_647
 
 
 def import_tracks(session, items):
