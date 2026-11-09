@@ -1,0 +1,33 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/postgres
+{
+	"name": "Python 3 & PostgreSQL",
+	"dockerComposeFile": "docker-compose.yml",
+	"service": "app",
+	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+
+	// Features to add to the dev container. More info: https://containers.dev/features.
+	// "features": {},
+
+	// FastAPI (uvicorn default) and the Locust web UI.
+	"forwardPorts": [8000, 8089],
+	"portsAttributes": {
+		"8000": { "label": "FastAPI" },
+		"8089": { "label": "Locust" }
+	},
+
+	// Installs dependencies once the project declares them.
+	"postCreateCommand": "if [ -f requirements.txt ]; then pip install --user -r requirements.txt; fi",
+
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-python.python",
+				"charliermarsh.ruff"
+			]
+		}
+	}
+
+	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+	// "remoteUser": "root"
+}
