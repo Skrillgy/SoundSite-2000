@@ -47,7 +47,7 @@ class SmokeCheckTests(unittest.TestCase):
                     'token_type': 'Bearer',
                     'expires_in': 3600
                 },
-                headers={'Set-Cookie': 'SoundSite-2000_audio=test-cookie; Path=/'}
+                headers={'Set-Cookie': 'SoundSite2000_audio=test-cookie; Path=/'}
             )
 
         if route == ('GET', '/api/v1/users/me'):
