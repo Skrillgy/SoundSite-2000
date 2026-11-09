@@ -1,0 +1,35 @@
+[
+  {
+    "id": "track-001", "title": "Morning Light", "artist": "Test Artist",
+    "album": "First Album", "genre": "rock", "duration_ms": 200000,
+    "cover_url": "/covers/track-001.jpg", "audio_file": "audio/track-001.mp3",
+    "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://example.org/music/track-001"
+  },
+  {
+    "id": "track-002", "title": "Night Drive", "artist": "Test Artist",
+    "album": null, "genre": "electronic", "duration_ms": 185000,
+    "cover_url": null, "audio_file": "audio/track-002.mp3",
+    "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://example.org/music/track-002"
+  },
+  {
+    "id": "track_003", "title": "Rain", "artist": "Another Artist",
+    "album": "Weather", "genre": "ambient", "duration_ms": 240000,
+    "cover_url": "/covers/track_003.jpg", "audio_file": "audio/track_003.mp3",
+    "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://example.org/music/track_003"
+  },
+  {
+    "id": "track-004", "artist": "No Title Artist", "genre": "rock", "duration_ms": 100000,
+    "audio_file": "audio/track-004.mp3", "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://example.org/music/track-004"
+  },
+  {
+    "id": "bad id!", "title": "Wrong ID", "artist": "Test Artist", "genre": "rock",
+    "duration_ms": 100000, "audio_file": "audio/bad.mp3", "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://example.org/music/bad"
+  }
+]
