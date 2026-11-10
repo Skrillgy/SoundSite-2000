@@ -17,21 +17,26 @@ CREDENTIALS = {"email": "user@example.com", "password": "correct-password"}
 
 
 @pytest.fixture
-def client():
+def db_engine():
     engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool
     )
     Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
 
+@pytest.fixture
+def client(db_engine):
     def override_get_db():
-        with Session(engine) as session:
+        with Session(db_engine) as session:
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-    engine.dispose()
 
 
 @pytest.fixture
