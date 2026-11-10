@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, users
+from app.api import auth, users, tracks
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 
@@ -10,3 +10,4 @@ app = FastAPI(title="SoundSite-2000")
 register_error_handlers(app)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
+app.include_router(tracks.router, prefix="/api/v1")
