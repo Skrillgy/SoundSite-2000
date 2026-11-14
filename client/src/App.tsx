@@ -4,11 +4,14 @@ import Catalog from './pages/Catalog'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
+import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
 
 type AuthUser = {
     email: string
   }
+
+type ApiStatus = 'checking' | 'online' | 'offline'
 
 function App() {
   const [theme, setTheme] = useState<'lavender' | 'terracotta'>(() => {
@@ -27,6 +30,23 @@ function App() {
   }
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
+
+  useEffect(() => {
+    let active = true
+
+    getApiHealth()
+      .then(() => {
+        if (active) setApiStatus('online')
+      })
+      .catch(() => {
+        if (active) setApiStatus('offline')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <div className="app">
@@ -54,6 +74,17 @@ function App() {
 					) : (
 						<NavLink to="/login">Вход</NavLink>
 					)}
+
+          <span
+            className={`api-status api-status--${apiStatus}`}
+            title="Состояние подключения клиента к API"
+          >
+            {apiStatus === 'online'
+              ? 'API доступен'
+              : apiStatus === 'offline'
+                ? 'API недоступен'
+                : 'Проверка API'}
+          </span>
 
           <button
             type="button"
