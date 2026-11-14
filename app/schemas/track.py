@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, computed_field
 
+
 class TrackResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -17,10 +18,19 @@ class TrackResponse(BaseModel):
     @computed_field
     @property
     def audio_url(self) -> str:
-        return f'/api/v1/tracks/{self.id}/audio'
+        return f"/api/v1/tracks/{self.id}/audio"
+
 
 class TrackListResponse(BaseModel):
     items: list[TrackResponse]
     total: int
     limit: int
     offset: int
+
+class CatalogError(BaseModel):
+    code: str
+    message: str
+    details: dict[str, str]
+
+class CatalogErrorResponse(BaseModel):
+    error: CatalogError

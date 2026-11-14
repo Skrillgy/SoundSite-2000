@@ -2,6 +2,8 @@
 
 Команды выполняются из корня репозитория в терминале Dev Container. Подготовка окружения и запуск сервера описаны в [корневом README](../README.md).
 
+Проверка запуска всего стека описана в README (`scripts/compose_check.py`); она не требует зависимостей проекта и может выполняться внутри контейнера API. Для `smoke_check.py` нужен `httpx` из dev-зависимостей, поэтому запускайте его в Dev Container или на хосте с `uv`. Проверка входа после перезапуска PostgreSQL описана в README (`scripts/pg_restart_check.py`).
+
 ## Автоматические тесты
 
 ```bash
@@ -42,15 +44,29 @@ echo "Код завершения: $?"
 
 ## Проверка каталога в PostgreSQL
 
-При запуске по README тестовый каталог уже импортирован. В терминале с теми же настройками `POSTGRES_*`, которые использовались при запуске, повторите импорт:
+После запуска по README импортируйте тестовый каталог. Для Compose выполните команду ниже:
+
+```bash
+docker compose exec api python -m app.import_tracks tests/data/tracks_sample.json
+```
+
+Для запуска без Compose в терминале с теми же настройками `POSTGRES_*`:
 
 ```bash
 uv run --locked python -m app.import_tracks tests/data/tracks_sample.json
 ```
 
-Ожидаем `Добавлено: 0, обновлено: 0, без изменений: 3, пропущено: 2`. Две пропущенные записи входят в тестовый набор для проверки валидации.
+При первом импорте в пустую БД добавляются 3 трека, 2 записи пропускаются при валидации. При повторном импорте ожидаем Добавлено: 0, обновлено: 0, без изменений: 3, пропущено: 2
 
 Проверьте количество строк и метаданные:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh \
+  -c 'SELECT count(*) AS total, count(DISTINCT id) AS unique_ids FROM tracks;' \
+  -c 'SELECT id, title, artist, duration_ms FROM tracks ORDER BY id;'
+```
+
+Без Compose используйте `psql` с переменными `POSTGRES_*` запущенного окружения:
 
 ```bash
 PGPASSWORD="$POSTGRES_PASSWORD" psql \
