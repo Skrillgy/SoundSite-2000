@@ -21,7 +21,7 @@ def test_duplicate_email_returns_409(client, registered_user):
     response = client.post(URL, json=CREDENTIALS)
 
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "email_already_registered"
+    assert response.json()["error"]["code"] == "EMAIL_ALREADY_EXISTS"
 
 
 def test_email_uniqueness_ignores_case(client, registered_user):
@@ -44,7 +44,7 @@ def test_invalid_payload_returns_400(client, payload):
 
     assert response.status_code == 400
     error = response.json()["error"]
-    assert error["code"] == "validation_error"
+    assert error["code"] == "VALIDATION_ERROR"
     assert error["details"]
 
 
