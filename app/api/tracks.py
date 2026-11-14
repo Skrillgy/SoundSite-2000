@@ -48,7 +48,15 @@ def list_tracks(
     )
 
 
-@router.get("/{track_id}", response_model=TrackResponse)
+@router.get(
+        "/{track_id}",
+        response_model=TrackResponse,
+        responses={
+            400: {"model": CatalogErrorResponse, "description": "Некорректные параметры запроса"},
+            404: {"model": CatalogErrorResponse, "description": "Трек не найден (TRACK_NOT_FOUND)"},
+            500: {"model": CatalogErrorResponse, "description": "Внутренняя ошибка сервера"}
+        }
+)
 def get_track(
     db: DbSession,
     track_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,128}$")],
