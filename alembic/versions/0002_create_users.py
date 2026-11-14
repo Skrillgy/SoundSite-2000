@@ -3,8 +3,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_create_users"
-# Set to "0001_create_tracks" once the track migration is in the same branch.
-down_revision = None
+down_revision = "0001_create_tracks"
 branch_labels = None
 depends_on = None
 
