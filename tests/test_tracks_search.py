@@ -71,3 +71,9 @@ def test_empty_catalog(client):
     assert client.get("/api/v1/tracks").json() == {
         "items": [], "total": 0, "limit": 20, "offset": 0,
     }
+
+def test_catalog_openapi_documents_contract_errors(client):
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    responses = response.json()["paths"]["/api/v1/tracks"]["get"]["responses"]
+    assert set(responses) == {"200", "400", "500"}

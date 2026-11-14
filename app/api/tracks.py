@@ -5,12 +5,19 @@ from sqlalchemy import func, or_, select
 
 from app.api.deps import DbSession
 from app.models.track import Track
-from app.schemas.track import TrackListResponse, TrackResponse
+from app.schemas.track import TrackListResponse, TrackResponse, CatalogErrorResponse
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
 
 
-@router.get("", response_model=TrackListResponse)
+@router.get(
+        "",
+        response_model=TrackListResponse,
+        responses={
+            400: {"model": CatalogErrorResponse, "description": "Некорректные параметры запроса"},
+            500: {"model": CatalogErrorResponse, "description": "Внутренняя ошибка сервера"}
+        }
+)
 def list_tracks(
     db: DbSession,
     q: str | None = None,

@@ -11,3 +11,12 @@ register_error_handlers(app)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(tracks.router, prefix="/api/v1")
+
+default_openapi = app.openapi
+
+def catalog_openapi():
+    schema = default_openapi()
+    schema["paths"]["/api/v1/tracks"]["get"]["responses"].pop("422", None)
+    return schema
+
+app.openapi = catalog_openapi

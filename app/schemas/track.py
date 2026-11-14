@@ -26,3 +26,11 @@ class TrackListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+class CatalogError(BaseModel):
+    code: str
+    message: str
+    details: dict[str, str]
+
+class CatalogErrorResponse(BaseModel):
+    error: CatalogError
