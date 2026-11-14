@@ -44,7 +44,7 @@ echo "Код завершения: $?"
 
 ## Проверка каталога в PostgreSQL
 
-При запуске по README тестовый каталог уже импортирован. Повторите импорт. Для Compose:
+После запуска по README импортируйте тестовый каталог. Для Compose выполните команду ниже:
 
 ```bash
 docker compose exec api python -m app.import_tracks tests/data/tracks_sample.json
@@ -56,13 +56,12 @@ docker compose exec api python -m app.import_tracks tests/data/tracks_sample.jso
 uv run --locked python -m app.import_tracks tests/data/tracks_sample.json
 ```
 
-Ожидаем `Добавлено: 0, обновлено: 0, без изменений: 3, пропущено: 2`. Две пропущенные записи входят в тестовый набор для проверки валидации.
+При первом импорте в пустую БД добавляются 3 трека, 2 записи пропускаются при валидации. При повторном импорте ожидаем Добавлено: 0, обновлено: 0, без изменений: 3, пропущено: 2
 
 Проверьте количество строк и метаданные:
 
 ```bash
-docker compose exec db psql \
-  -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh \
   -c 'SELECT count(*) AS total, count(DISTINCT id) AS unique_ids FROM tracks;' \
   -c 'SELECT id, title, artist, duration_ms FROM tracks ORDER BY id;'
 ```
