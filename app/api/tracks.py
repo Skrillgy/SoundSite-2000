@@ -27,9 +27,11 @@ def list_tracks(
     if genre is not None:
         filters.append(Track.genre == genre)
     total = db.scalar(select(func.count()).select_from(Track).where(*filters))
-    tracks = db.scalars(
-        select(Track).where(*filters).order_by(Track.id).limit(limit).offset(offset)
-    ).all()
+    tracks = []
+    if offset < total:
+        tracks = db.scalars(
+            select(Track).where(*filters).order_by(Track.id).limit(limit).offset(offset)
+        ).all()
     return TrackListResponse(
         items=[TrackResponse.model_validate(track) for track in tracks],
         total=total,

@@ -1,0 +1,104 @@
+import './App.css'
+import { NavLink, Routes, Route, Navigate } from 'react-router'
+import Catalog from './pages/Catalog'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import Profile from './pages/Profile'
+import { useEffect, useState } from 'react'
+
+type AuthUser = {
+    email: string
+  }
+
+function App() {
+  const [theme, setTheme] = useState<'lavender' | 'terracotta'>(() => {
+    const savedTheme = localStorage.getItem('soundsite-theme')
+
+    return savedTheme === 'terracotta' ? 'terracotta' : 'lavender'
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('soundsite-theme', theme)
+  }, [theme])
+
+  function toggleTheme() {
+    setTheme(theme === 'lavender' ? 'terracotta' : 'lavender')
+  }
+
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Soundsite 2000</h1>
+        <nav>
+          <NavLink to="/" end>
+            Каталог
+          </NavLink>
+
+          {currentUser ? (
+						<>
+							<span>{currentUser.email}</span>
+
+							<NavLink to="/profile">Профиль</NavLink>
+
+							<button
+							type="button"
+							className="logout-button"
+							onClick={() => setCurrentUser(null)}
+							>
+								Выйти
+							</button>
+						</>
+					) : (
+						<NavLink to="/login">Вход</NavLink>
+					)}
+
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label="Сменить тему оформления"
+          >
+            {theme === 'lavender' ? 'Лавандовая' : 'Терракотовая'}
+          </button>
+        </nav>
+      </header>
+
+      <main className="app-content">
+        <Routes>
+          <Route
+          path="/"
+          element={<Catalog />}
+          />
+
+          <Route
+          path="/login"
+          element={
+            <Login onLogin={(email) => setCurrentUser({ email})} />
+          }
+          />
+
+          <Route
+          path="/register"
+          element={<Register />}
+          />
+
+					<Route
+					path="/profile"
+					element={
+						currentUser ? (
+							<Profile email={currentUser.email} />
+						) : (
+							<Navigate to="/login" replace />
+						)
+					}
+					/>
+        </Routes>
+      </main>
+    </div>
+  )
+}
+
+export default App

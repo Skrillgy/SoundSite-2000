@@ -11,7 +11,6 @@ from app.schemas.user import LoginRequest, RegisterRequest, TokenResponse, UserR
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-
 # Unique index on users.email: created by the model (unique=True, index=True)
 # and by the 0002_create_users migration.
 EMAIL_UNIQUE_INDEX = "ix_users_email"
@@ -39,7 +38,7 @@ def register(payload: RegisterRequest, db: DbSession) -> User:
     except IntegrityError as exc:
         db.rollback()
         if is_email_unique_violation(exc):
-            raise ApiError(409, "EMAIL_ALREADY_EXISTS", "Email already registered") from None
+            raise ApiError(409, "EMAIL_ALREADY_EXISTS", "Этот email уже зарегистрирован") from None
         raise
     return user
 

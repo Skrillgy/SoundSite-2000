@@ -3,7 +3,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_create_users"
-down_revision = "0001_create_tracks"
+down_revision = None
 branch_labels = None
 depends_on = None
 
