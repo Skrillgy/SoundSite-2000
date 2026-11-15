@@ -5,7 +5,7 @@ export type Track = {
     album: string
     genre: string
     duration_ms: number
-    cover_url: string
+    cover_url: string | null
     audio_url: string
     license: string
     license_url: string

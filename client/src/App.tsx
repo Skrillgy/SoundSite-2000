@@ -7,8 +7,9 @@ import Profile from './pages/Profile'
 import { useEffect, useState } from 'react'
 
 type AuthUser = {
-    email: string
-  }
+  email: string
+  accessToken: string
+}
 
 function App() {
   const [theme, setTheme] = useState<'lavender' | 'terracotta'>(() => {
@@ -76,7 +77,11 @@ function App() {
           <Route
           path="/login"
           element={
-            <Login onLogin={(email) => setCurrentUser({ email})} />
+            <Login
+  onLogin={(email, accessToken) =>
+    setCurrentUser({ email, accessToken })
+  }
+/>
           }
           />
 
@@ -89,7 +94,10 @@ function App() {
 					path="/profile"
 					element={
 						currentUser ? (
-							<Profile email={currentUser.email} />
+							<Profile
+  email={currentUser.email}
+  accessToken={currentUser.accessToken}
+/>
 						) : (
 							<Navigate to="/login" replace />
 						)

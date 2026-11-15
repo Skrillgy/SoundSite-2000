@@ -1,6 +1,11 @@
 import type { Track } from '../types/Track'
-import { mockTracks } from '../data/mockTracks'
+import type { PaginatedResponse } from '../types/Api'
+import { apiRequest } from './client'
 
-export function getTracks(): Promise<Track[]> {
-    return Promise.resolve(mockTracks)
+export async function getTracks(): Promise<Track[]> {
+    const response = await apiRequest<PaginatedResponse<Track>>(
+        '/api/v1/tracks',
+    )
+
+    return response.items
 }

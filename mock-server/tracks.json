@@ -1,0 +1,41 @@
+[
+  {
+    "id": "1",
+    "title": "Горький вкус",
+    "artist": "Султан Лагучев",
+    "album": "Горький вкус - Single",
+    "genre": "Pop",
+    "duration_ms": 178000,
+    "cover_url": "/covers/gorkiy-vkus.jpg",
+    "audio_url": "",
+    "license": "unknown",
+    "license_url": "",
+    "source_url": "https://open.spotify.com/track/5njKLP0ujGtHcNeXfpZbyH?si=133ae6824ee64fcd"
+  },
+  {
+    "id": "2",
+    "title": "Ma Meilleure Ennemie ft. Coldplay",
+    "artist": "Stromae, Pomme, Coldplay",
+    "album": "Ma Meilleure Ennemie ft. Coldplay",
+    "genre": "Soundtrack",
+    "duration_ms": 201000,
+    "cover_url": "/covers/ma-meilleure-ennemie.jpg",
+    "audio_url": "",
+    "license": "unknown",
+    "license_url": "",
+    "source_url": "https://open.spotify.com/track/1ZHvGQZNz6HLbxhAtu7pin?si=494c6b2b9ade4fc1"
+  },
+  {
+    "id": "3",
+    "title": "Лень",
+    "artist": "Кишлак",
+    "album": "ВДПС",
+    "genre": "Alternative",
+    "duration_ms": 188000,
+    "cover_url": "/covers/len.jpg",
+    "audio_url": "",
+    "license": "unknown",
+    "license_url": "",
+    "source_url": "https://open.spotify.com/track/6JNq7dO5DDRCE6sk9uSFC2?si=aebf2fe59f5b4ffa"
+  }
+]

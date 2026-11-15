@@ -1,9 +1,11 @@
 import { useState } from "react"
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
+import { apiRequest, ApiClientError } from '../api/client'
+import type { LoginRequest, TokenResponse } from '../types/Auth'
 
 type LoginProps = {
-    onLogin: (email: string) => void
+    onLogin: (email: string, accessToken: string) => void
 }
 
 function Login({ onLogin }: LoginProps) {
@@ -11,11 +13,34 @@ function Login({ onLogin }: LoginProps) {
     const [password, setPassword] = useState('')
     const [message, setMessage] = useState('')
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault()
-        onLogin(email)
-        setMessage('Форма заполнена. Отправка на сервер еще не подключена')
+async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setMessage('')
+
+    try {
+        const data: LoginRequest = {
+            email,
+            password,
+        }
+
+        const token = await apiRequest<TokenResponse>(
+            '/api/v1/auth/login',
+            {
+                method: 'POST',
+                body: data,
+            },
+        )
+
+        onLogin(email, token.access_token)
+        setMessage('Вход выполнен успешно!')
+    } catch (error) {
+        if (error instanceof ApiClientError) {
+            setMessage(error.message)
+        } else {
+            setMessage('Не удалось связаться с сервером. Попробуйте позже.')
+        }
     }
+}
 
     return (
         <section className="login-page">
