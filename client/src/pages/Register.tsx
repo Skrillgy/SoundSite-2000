@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
+import { apiRequest, ApiClientError } from '../api/client'
+import type { RegisterRequest, UserResponse } from '../types/Auth'
 
 function Register() {
     const [email, setEmail] = useState('')
@@ -8,15 +10,37 @@ function Register() {
     const [confirmPassword, setConfirmPassword] = useState('')
     const [message, setMessage] = useState('')
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault()
+        async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        setMessage('')
 
-      if (password !== confirmPassword) {
-        setMessage('Введенные пароли не совпадают')
-        return
-      }
+        if (password !== confirmPassword) {
+            setMessage('Введенные пароли не совпадают')
+            return
+        }
 
-      setMessage('Пароли совпадают. Отправка на сервер еще не подключена')
+        try {
+            const data: RegisterRequest = {
+                email,
+                password,
+            }
+
+            const user = await apiRequest<UserResponse>(
+                '/auth/register',
+                {
+                    method: 'POST',
+                    body: data,
+                },
+            )
+
+            setMessage(`Регистрация успешна! Ваш email: ${user.email}`)
+        } catch (error) {
+            if (error instanceof ApiClientError) {
+                setMessage(error.message)
+            } else {
+                setMessage('Не удалось связаться с сервером. Попробуйте позже.')
+            }
+        }
     }
 
     return (

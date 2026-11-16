@@ -8,8 +8,9 @@ import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
 
 type AuthUser = {
-    email: string
-  }
+  email: string
+  accessToken: string
+}
 
 type ApiStatus = 'checking' | 'online' | 'offline'
 
@@ -107,7 +108,11 @@ function App() {
           <Route
           path="/login"
           element={
-            <Login onLogin={(email) => setCurrentUser({ email})} />
+            <Login
+  onLogin={(email, accessToken) =>
+    setCurrentUser({ email, accessToken })
+  }
+/>
           }
           />
 
@@ -120,7 +125,7 @@ function App() {
 					path="/profile"
 					element={
 						currentUser ? (
-							<Profile email={currentUser.email} />
+							<Profile accessToken={currentUser.accessToken} />
 						) : (
 							<Navigate to="/login" replace />
 						)
