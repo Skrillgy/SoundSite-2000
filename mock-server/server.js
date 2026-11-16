@@ -56,6 +56,20 @@ function readBody(request) {
     })
 }
 
+function isValidAuthBody(body, minPasswordLength) {
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {return false}
+
+    const {email, password} = body
+    if (typeof email !== 'string' || typeof password !== 'string') {return false}
+
+    const passwordLength = [...password].length
+    return (
+        /^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(email.trim()) &&
+        passwordLength >= minPasswordLength &&
+        passwordLength <= 128
+    )
+}
+
 const server = createServer(async (request, response) => {
     if (request.method === 'OPTIONS') {
         response.writeHead(204, {
@@ -78,21 +92,23 @@ const server = createServer(async (request, response) => {
     const pathname = url.pathname
 
     try {
+        if (method === 'GET' && pathname === '/api/v1/health') {
+            sendJson(response, 200, {
+                status: 'ok',
+                database: 'mock'
+            })
+            return
+        }
         // Регистрация
         if (method === 'POST' && pathname === '/api/v1/auth/register') {
             const body = await readBody(request)
 
-            if (
-                typeof body.email !== 'string' ||
-                !body.email.trim() ||
-                typeof body.password !== 'string' ||
-                !body.password
-            ) {
+            if (!isValidAuthBody(body, 8)) {
                 sendError(
                     response,
                     400,
                     'VALIDATION_ERROR',
-                    'Email и пароль обязательны',
+                    'Некорректный email или длина пароля'
                 )
                 return
             }
@@ -132,17 +148,12 @@ const server = createServer(async (request, response) => {
         if (method === 'POST' && pathname === '/api/v1/auth/login') {
             const body = await readBody(request)
 
-            if (
-                typeof body.email !== 'string' ||
-                !body.email.trim() ||
-                typeof body.password !== 'string' ||
-                !body.password
-            ) {
+            if (!isValidAuthBody(body, 1)) {
                 sendError(
                     response,
                     400,
                     'VALIDATION_ERROR',
-                    'Email и пароль обязательны',
+                    'Некорректный email или длина пароля',
                 )
                 return
             }

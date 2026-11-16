@@ -24,7 +24,7 @@ async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         }
 
         const token = await apiRequest<TokenResponse>(
-            '/api/v1/auth/login',
+            '/auth/login',
             {
                 method: 'POST',
                 body: data,

@@ -26,7 +26,7 @@ function Register() {
             }
 
             const user = await apiRequest<UserResponse>(
-                '/api/v1/auth/register',
+                '/auth/register',
                 {
                     method: 'POST',
                     body: data,

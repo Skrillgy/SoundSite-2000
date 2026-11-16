@@ -1,48 +1,54 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, ApiClientError } from '../api/client'
+import type { UserResponse } from '../types/Auth'
 
-type ProfileProps = {
-    email: string
-    accessToken: string
-}
+type ProfileProps = {accessToken: string}
 
-function Profile({ email, accessToken }: ProfileProps) {
-        const [profileEmail, setProfileEmail] = useState(email)
-        const [message, setMessage] = useState('')
-            useEffect(() => {
-        async function loadProfile() {
-            try {
-                const user = await apiRequest<{ id: string; email: string }>(
-                    '/api/v1/users/me',
-                    {
-                        token: accessToken,
-                    },
-                )
+function Profile({ accessToken }: ProfileProps) {
+  const [profile, setProfile] = useState<UserResponse | null>(null)
+  const [message, setMessage] = useState('')
 
-                setProfileEmail(user.email)
-                setMessage('')
-            } catch (error) {
-                if (error instanceof ApiClientError) {
-                    setMessage(error.message)
-                } else {
-                    setMessage('Не удалось загрузить профиль')
-                }
-            }
+  useEffect(() => {
+    let active = true
+
+    async function loadProfile() {
+      try {
+        const user = await apiRequest<UserResponse>('/users/me', {token: accessToken})
+
+        if (active) {setProfile(user)}
+      } catch (error) {
+        if (active) {
+          setMessage(
+            error instanceof ApiClientError
+              ? error.message
+              : 'Не удалось загрузить профиль'
+          )
         }
+      }
+    }
 
-        loadProfile()
-    }, [accessToken])
+    void loadProfile()
 
-    return (
-        <section className="profile-page">
-            <h2>Мой профиль</h2>
-            <p>Информация о моем аккаунте</p>
+    return () => {active = false}
+  }, [accessToken])
 
-            <h3>Электронная почта</h3>
-            <p>{profileEmail}</p>
-            {message && <p role="alert">{message}</p>}
-        </section>
-    )
+  return (
+    <section className="profile-page">
+      <h2>Мой профиль</h2>
+      <p>Информация о моем аккаунте</p>
+
+      {message ? (
+        <p role="alert">{message}</p>
+      ) : profile ? (
+        <>
+          <h3>Электронная почта</h3>
+          <p>{profile.email}</p>
+        </>
+      ) : (
+        <p role="status">Загрузка профиля…</p>
+      )}
+    </section>
+  )
 }
 
 export default Profile

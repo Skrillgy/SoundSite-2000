@@ -1,4 +1,4 @@
-export type PaginatedResponse<T> = {
+export type PaginationRequest<T> = {
     items: T[]
     total: number
     limit: number
