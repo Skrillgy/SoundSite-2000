@@ -1,7 +1,7 @@
 import type { Track } from '../types/Track'
 import { mockTracks } from '../data/mockTracks'
 import type { PaginationRequest } from '../types/Api'
-import { apiRequest } from './client'
+import { apiRequest, ApiClientError } from './client'
 import { isMockMode } from './config'
 
 export async function getTrackPage(
@@ -24,5 +24,25 @@ export async function getTrackPage(
 
     return apiRequest<PaginationRequest<Track>>(
         `/tracks?${params.toString()}`
+    )
+}
+
+export async function getTrackById(trackId: string): Promise<Track> {
+    if (isMockMode) {
+        const track = mockTracks.find((item) => item.id === trackId)
+
+        if (!track) {
+            throw new ApiClientError(
+                404,
+                'TRACK_NOT_FOUND',
+                'Трек не найден'
+            )
+        }
+
+        return track
+    }
+
+    return apiRequest<Track>(
+        `/tracks/${encodeURIComponent(trackId)}`
     )
 }
