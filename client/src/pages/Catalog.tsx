@@ -33,6 +33,14 @@ function TrackCover({ track }: { track: Track }) {
 
 function Catalog() {
 
+  const [searchInput, setSearchInput] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const [genreInput, setGenreInput] = useState('')
+  const [genreFilter, setGenreFilter] = useState('')
+
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
   const [tracks, setTracks] = useState<Track[]>([])
@@ -49,7 +57,7 @@ function Catalog() {
   useEffect(() => {
     let cancelled = false
 
-    getTrackPage(PAGE_SIZE, page * PAGE_SIZE)
+    getTrackPage(PAGE_SIZE, page * PAGE_SIZE, searchQuery, genreFilter)
       .then((result) => {
         if (!cancelled) {
           setTracks(result.items)
@@ -72,18 +80,58 @@ function Catalog() {
     return () => {
       cancelled = true
     }
-  }, [page])
+  }, [page, searchQuery, genreFilter, reloadKey])
 
   return (
     <section>
       <h2>Каталог музыкальных треков</h2>
+      <form
+        className="catalog-search"
+        onSubmit={(event) => {
+          event.preventDefault()
+
+          const nextQuery = searchInput.trim()
+
+          const nextGenre = genreInput.trim()
+
+          setIsLoading(true)
+          setError(null)
+          setTracks([])
+          setPage(0)
+          setSearchQuery(nextQuery)
+          setGenreFilter(nextGenre)
+          setReloadKey((value) => value + 1)
+        }}
+      >
+        <input
+          type="search"
+          placeholder="Поиск по названию или исполнителю"
+          aria-label="Поиск треков"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+        />
+
+        <input
+          type="text"
+          placeholder="Жанр (например, rock"
+          aria-label="Фильтр по жанру"
+          value={genreInput}
+          onChange={(event) => setGenreInput(event.target.value)}
+        />
+
+        <button type="submit">Найти</button>
+      </form>
 
       {isLoading && <p>Загрузка треков...</p>}
 
       {error && <p className="catalog-error">{error}</p>}
 
       {!isLoading && !error && tracks.length === 0 && (
-        <p>В каталоге пока нет музыкальных композиций</p>
+        <p>
+          {searchQuery || genreFilter
+          ? 'По вашему запросу ничего не найдено'
+          : 'В каталоге пока нет музыкальных композиций'}
+        </p>
       )}
 
       <div className="track-grid">
@@ -100,7 +148,7 @@ function Catalog() {
         ))}
       </div>
 
-      {!isLoading && total > PAGE_SIZE && (
+      {!isLoading && !error && total > PAGE_SIZE && (
         <div className="catalog-pagination">
           <button
             type="button"
