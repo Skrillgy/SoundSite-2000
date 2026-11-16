@@ -39,12 +39,15 @@ function Catalog() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-
+  function changePage(nextPage: number) {
     setIsLoading(true)
     setError(null)
     setTracks([])
+    setPage(nextPage)
+  }
+
+  useEffect(() => {
+    let cancelled = false
 
     getTrackPage(PAGE_SIZE, page * PAGE_SIZE)
       .then((result) => {
@@ -97,12 +100,12 @@ function Catalog() {
         ))}
       </div>
 
-      {!isLoading && !error && total > PAGE_SIZE && (
+      {!isLoading && total > PAGE_SIZE && (
         <div className="catalog-pagination">
           <button
             type="button"
             disabled={page === 0}
-            onClick={() => setPage((p) => p - 1)}
+            onClick={() => changePage(page - 1)}
           >
             Назад
           </button>
@@ -114,7 +117,7 @@ function Catalog() {
           <button
             type="button"
             disabled={(page + 1) * PAGE_SIZE >= total}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => changePage(page + 1)}
           >
             Вперед
           </button>
