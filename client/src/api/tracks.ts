@@ -6,12 +6,28 @@ import { isMockMode } from './config'
 
 export async function getTrackPage(
     limit = 20,
-    offset = 0
+    offset = 0,
+    q = '',
+    genre = ''
 ): Promise<PaginationRequest<Track>> {
+    const search = q.trim()
+
     if (isMockMode) {
+        const filteredTracks = mockTracks.filter((track) => {
+            const matchesSearch =
+            !search ||
+            track.title.toLowerCase().includes(search.toLowerCase()) ||
+            track.artist.toLowerCase().includes(search.toLowerCase())
+
+            const matchesGenre =
+            !genre || track.genre === genre
+
+            return matchesSearch && matchesGenre
+        })
+
         return {
-            items: mockTracks.slice(offset, offset + limit),
-            total: mockTracks.length,
+            items: filteredTracks.slice(offset, offset + limit),
+            total: filteredTracks.length,
             limit,
             offset,
         }
@@ -21,6 +37,14 @@ export async function getTrackPage(
         limit: String(limit),
         offset: String(offset),
     })
+
+    if (search) {
+        params.set('q', search)
+    }
+
+    if (genre) {
+        params.set('genre', genre)
+    }
 
     return apiRequest<PaginationRequest<Track>>(
         `/tracks?${params.toString()}`

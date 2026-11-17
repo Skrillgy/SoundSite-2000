@@ -33,22 +33,25 @@ function TrackCover ({ track }: { track: Track }) {
 function TrackDetail() {
     const { id } = useParams<{ id: string }>()
 
+    if (!id) {
+        return (
+            <section className="track-detail">
+                <Link to="/">Вернуться к каталогу</Link>
+                <p className="catalog-error" role="alert">Трек не найден</p>
+            </section>
+        )
+    }
+
+    return <TrackDetailPage key={id} id={id} />
+}
+
+function TrackDetailPage({ id }: { id: string }) {
     const [track, setTrack] = useState<Track | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
         let cancelled = false
-
-        if (!id) {
-            setError('Трек не найден')
-            setIsLoading(false)
-            return
-        }
-
-        setIsLoading(true)
-        setError(null)
-        setTrack(null)
 
         getTrackById(id)
         .then((result) => {
@@ -100,7 +103,7 @@ function TrackDetail() {
                         <p>Жанр: {track.genre}</p>
                         <p>Длительность: {formatDuration(track.duration_ms)}</p>
 
-                        <p>Лицезния: {track.license}</p>
+                        <p>Лицензия: {track.license}</p>
 
                         {track.license_url && (
                             <p>
