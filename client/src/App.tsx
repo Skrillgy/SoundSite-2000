@@ -1,6 +1,7 @@
 import './App.css'
 import { NavLink, Routes, Route, Navigate } from 'react-router'
 import Catalog from './pages/Catalog'
+import TrackDetail from './pages/TrackDetail'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
@@ -103,6 +104,11 @@ function App() {
           <Route
           path="/"
           element={<Catalog />}
+          />
+
+          <Route
+            path="/tracks/:id"
+            element={<TrackDetail />}
           />
 
           <Route

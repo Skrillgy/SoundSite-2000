@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Track } from '../types/Track'
 import { getTrackPage } from '../api/tracks'
+import { Link } from 'react-router'
 
 function formatDuration(durationMs: number): string {
   const totalSeconds = Math.floor(durationMs / 1000)
@@ -137,15 +138,21 @@ function Catalog() {
 
       <div className="track-grid">
         {tracks.map((track) => (
-          <article className="track-card" key={track.id}>
-            <TrackCover track={track} />
+          <Link
+            className="track-card-link"
+            key={track.id}
+            to={`/tracks/${encodeURIComponent(track.id)}`}
+          >
+            <article className="track-card">
+              <TrackCover track={track} />
 
-            <h3>{track.title}</h3>
-            <p>{track.artist}</p>
-            <p>Альбом: {track.album ?? 'Не указан'}</p>
-            <p>Жанр: {track.genre}</p>
-            <p>Длительность: {formatDuration(track.duration_ms)}</p>
-          </article>
+              <h3>{track.title}</h3>
+              <p>{track.artist}</p>
+              <p>Альбом: {track.album ?? 'Не указан'}</p>
+              <p>Жанр: {track.genre}</p>
+              <p>Длительность: {formatDuration(track.duration_ms)}</p>
+            </article>
+          </Link>
         ))}
       </div>
 
