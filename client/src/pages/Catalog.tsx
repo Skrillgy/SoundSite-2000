@@ -97,6 +97,7 @@ function Catalog() {
           setIsLoading(true)
           setError(null)
           setTracks([])
+          setTotal(0)
           setPage(0)
           setSearchQuery(nextQuery)
           setGenreFilter(nextGenre)
@@ -113,7 +114,7 @@ function Catalog() {
 
         <input
           type="text"
-          placeholder="Жанр (например, rock"
+          placeholder="Жанр (например, rock)"
           aria-label="Фильтр по жанру"
           value={genreInput}
           onChange={(event) => setGenreInput(event.target.value)}
@@ -148,7 +149,7 @@ function Catalog() {
         ))}
       </div>
 
-      {!isLoading && !error && total > PAGE_SIZE && (
+      {!isLoading && total > PAGE_SIZE && (
         <div className="catalog-pagination">
           <button
             type="button"
