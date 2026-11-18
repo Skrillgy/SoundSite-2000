@@ -8,3 +8,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+node_modules/
+dist/
+dist-ssr/
+*.bin
