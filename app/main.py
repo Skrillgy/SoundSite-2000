@@ -4,7 +4,7 @@ from app.api import auth, health, tracks, users
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 
-get_settings()  # fail at startup, not on the first request, if the configuration is invalid
+get_settings()
 
 app = FastAPI(title="SoundSite-2000")
 register_error_handlers(app)
@@ -18,7 +18,7 @@ default_openapi = app.openapi
 
 def catalog_openapi():
     schema = default_openapi()
-    for path in ("/api/v1/tracks", "/api/v1/tracks/{track_id}"):
+    for path in ("/api/v1/tracks", "/api/v1/tracks/{track_id}", "/api/v1/tracks/{track_id}/audio"):
         schema["paths"][path]["get"]["responses"].pop("422", None)
     return schema
 

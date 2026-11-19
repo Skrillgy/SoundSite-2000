@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_ttl_seconds: int = Field(default=3600, gt=0)
     cookie_secure: bool = True
+    audio_root: Path = Path("/media/audio")
 
     database_url: str | None = None
     postgres_host: str = "localhost"

@@ -32,6 +32,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - "${AUDIO_HOST_DIR:-../SoundSite-2000-audio}:/media/audio:ro"
     depends_on:
       db:
         condition: service_healthy

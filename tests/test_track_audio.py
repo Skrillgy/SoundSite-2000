@@ -1,0 +1,102 @@
+import json
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+from sqlalchemy.orm import Session
+
+from app.api.deps import ACCESS_TOKEN_COOKIE
+from app.core.config import get_settings
+from app.core.security import create_access_token
+from app.import_tracks import import_tracks
+from tests.conftest import CREDENTIALS
+
+ORIGIN = "https://testserver"
+TRACKS = f"{ORIGIN}/api/v1/tracks"
+AUDIO_URL = f"{TRACKS}/track-001/audio"
+AUDIO_BYTES = b"\x00\xff\x12\x80" * 20_000
+SAMPLE = Path(__file__).parent / "data" / "tracks_sample.json"
+
+
+@pytest.fixture
+def audio_file(db_engine, tmp_path, monkeypatch):
+    root = tmp_path / "audio"
+    root.mkdir()
+    path = root / "track-001.mp3"
+    path.write_bytes(AUDIO_BYTES)
+    monkeypatch.setattr(get_settings(), "audio_root", root)
+    with Session(db_engine) as db:
+        import_tracks(db, json.loads(SAMPLE.read_text(encoding="utf-8")))
+    return path
+
+
+@pytest.fixture
+def access_token(client, registered_user):
+    response = client.post(f"{ORIGIN}/api/v1/auth/login", json=CREDENTIALS)
+    assert response.status_code == 200
+    token = response.json()["access_token"]
+    assert client.cookies[ACCESS_TOKEN_COOKIE] == token
+    return token
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def assert_full_audio(response):
+    assert response.status_code == 200
+    assert response.content == AUDIO_BYTES
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["content-length"] == str(len(AUDIO_BYTES))
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+def assert_unauthorized(response):
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_get_audio_with_bearer(client, audio_file, access_token):
+    client.cookies.clear()
+    assert_full_audio(client.get(AUDIO_URL, headers=bearer(access_token)))
+
+
+def test_get_audio_with_cookie_from_login(client, audio_file, access_token):
+    assert_full_audio(client.get(AUDIO_URL))
+
+
+@pytest.mark.parametrize("track_id", ["track-001", "unknown-track"])
+def test_get_audio_without_credentials(client, audio_file, track_id):
+    assert_unauthorized(client.get(f"{TRACKS}/{track_id}/audio"))
+
+
+@pytest.mark.parametrize("authorization", ["Bearer invalid-token", "Basic dGVzdA==", ""])
+def test_invalid_authorization_takes_priority_over_valid_cookie(
+    client, audio_file, access_token, authorization,
+):
+    response = client.get(AUDIO_URL, headers={"Authorization": authorization})
+    assert_unauthorized(response)
+
+
+@pytest.mark.parametrize("use_cookie", [False, True])
+def test_expired_audio_credentials(client, audio_file, registered_user, use_cookie):
+    token = create_access_token(UUID(registered_user["id"]), ttl_seconds=-1)
+    headers = {"Cookie": f"{ACCESS_TOKEN_COOKIE}={token}"} if use_cookie else bearer(token)
+    assert_unauthorized(client.get(AUDIO_URL, headers=headers))
+
+
+def test_profile_still_requires_bearer(client, access_token):
+    assert_unauthorized(client.get(f"{ORIGIN}/api/v1/users/me"))
+
+
+def test_unknown_audio_track(client, audio_file, access_token):
+    response = client.get(f"{TRACKS}/unknown-track/audio")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "TRACK_NOT_FOUND"
+
+
+def test_catalog_record_with_missing_audio_file(client, audio_file, access_token):
+    audio_file.unlink()
+    response = client.get(AUDIO_URL)
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
