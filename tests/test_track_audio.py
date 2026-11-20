@@ -49,6 +49,7 @@ def assert_full_audio(response):
     assert response.headers["content-type"] == "audio/mpeg"
     assert response.headers["content-length"] == str(len(AUDIO_BYTES))
     assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["accept-ranges"] == "bytes"
 
 
 def assert_unauthorized(response):
@@ -64,6 +65,39 @@ def test_get_audio_with_bearer(client, audio_file, access_token):
 def test_get_audio_with_cookie_from_login(client, audio_file, access_token):
     assert_full_audio(client.get(AUDIO_URL))
 
+
+def test_get_audio_range_returns_exact_requested_bytes(client, audio_file, access_token):
+    start, end = 7, 18
+    response = client.get(AUDIO_URL, headers={"Range": f"bytes={start}-{end}"})
+
+    assert response.status_code == 206
+    assert response.content == AUDIO_BYTES[start:end + 1]
+    assert response.headers["content-range"] == f"bytes {start}-{end}/{len(AUDIO_BYTES)}"
+    assert response.headers["content-length"] == str(end - start + 1)
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["accept-ranges"] == "bytes"
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_get_audio_range_outside_file_returns_416(client, audio_file, access_token):
+    response = client.get(AUDIO_URL, headers={"Range": f"bytes={len(AUDIO_BYTES)}-"})
+
+    assert response.status_code == 416
+    assert response.headers["content-range"] == f"bytes */{len(AUDIO_BYTES)}"
+    assert response.headers["accept-ranges"] == "bytes"
+    assert response.headers["cache-control"] == "private, no-store"
+
+@pytest.mark.parametrize(
+        "range_template",
+        ["bytes={digits}-", "bytes=0-{digits}", "bytes=-{digits}"],
+        ids=["start", "end", "suffix"]
+)
+def test_get_audio_range_with_very_long_number_returns_416(client, audio_file, access_token, range_template):
+    range_header = range_template.format(digits="9" * 5000)
+    response = client.get(AUDIO_URL, headers={"Range": range_header})
+
+    assert response.status_code == 416
+    assert response.headers["content-range"] == f"bytes */{len(AUDIO_BYTES)}"
 
 @pytest.mark.parametrize("track_id", ["track-001", "unknown-track"])
 def test_get_audio_without_credentials(client, audio_file, track_id):
