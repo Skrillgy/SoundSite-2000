@@ -87,6 +87,17 @@ def test_get_audio_range_outside_file_returns_416(client, audio_file, access_tok
     assert response.headers["accept-ranges"] == "bytes"
     assert response.headers["cache-control"] == "private, no-store"
 
+@pytest.mark.parametrize(
+        "range_template",
+        ["bytes={digits}-", "bytes=0-{digits}", "bytes=-{digits}"],
+        ids=["start", "end", "suffix"]
+)
+def test_get_audio_range_with_very_long_number_returns_416(client, audio_file, access_token, range_template):
+    range_header = range_template.format(digits="9" * 5000)
+    response = client.get(AUDIO_URL, headers={"Range": range_header})
+
+    assert response.status_code == 416
+    assert response.headers["content-range"] == f"bytes */{len(AUDIO_BYTES)}"
 
 @pytest.mark.parametrize("track_id", ["track-001", "unknown-track"])
 def test_get_audio_without_credentials(client, audio_file, track_id):

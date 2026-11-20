@@ -93,20 +93,23 @@ def _parse_range(value: str, file_size: int) -> tuple[int, int] | None:
         return None
 
     start_text, end_text = match.groups()
-    if start_text:
-        start = int(start_text)
+    try:
+        start = int(start_text) if start_text else None
+        end = int(end_text) if end_text else None
+    except ValueError:
+        return None
+
+    if start is not None:
         if start >= file_size:
             return None
-        end = min(int(end_text), file_size - 1) if end_text else file_size - 1
+        end = min(end, file_size - 1) if end is not None else file_size - 1
         if end < start:
             return None
         return start, end
 
-    suffix_length = int(end_text)
-    if suffix_length == 0:
+    if end is None or end == 0:
         return None
-    return max(file_size - suffix_length, 0), file_size - 1
-
+    return max(file_size - end, 0), file_size - 1
 
 @router.get(
     "/{track_id}/audio",
