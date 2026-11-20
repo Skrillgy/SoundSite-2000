@@ -1,9 +1,10 @@
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from stat import S_ISREG
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path as PathParam, Query
+from fastapi import APIRouter, Depends, Header, Path as PathParam, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_, select
 
@@ -73,10 +74,38 @@ def get_track(
     return track
 
 
-def _iter_audio(path: Path) -> Iterator[bytes]:
+def _iter_audio(path: Path, start: int = 0, length: int | None = None) -> Iterator[bytes]:
     with path.open("rb") as audio_file:
-        while chunk := audio_file.read(64 * 1024):
+        audio_file.seek(start)
+        remaining = length
+        while remaining is None or remaining > 0:
+            chunk = audio_file.read(64 * 1024 if remaining is None else min(64 * 1024, remaining))
+            if not chunk:
+                break
             yield chunk
+            if remaining is not None:
+                remaining -= len(chunk)
+
+
+def _parse_range(value: str, file_size: int) -> tuple[int, int] | None:
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", value.strip())
+    if match is None or not any(match.groups()) or file_size == 0:
+        return None
+
+    start_text, end_text = match.groups()
+    if start_text:
+        start = int(start_text)
+        if start >= file_size:
+            return None
+        end = min(int(end_text), file_size - 1) if end_text else file_size - 1
+        if end < start:
+            return None
+        return start, end
+
+    suffix_length = int(end_text)
+    if suffix_length == 0:
+        return None
+    return max(file_size - suffix_length, 0), file_size - 1
 
 
 @router.get(
@@ -85,13 +114,19 @@ def _iter_audio(path: Path) -> Iterator[bytes]:
     response_class=StreamingResponse,
     responses={
         200: {"content": {"audio/mpeg": {"schema": {"type": "string", "format": "binary"}}}},
+        206: {"content": {"audio/mpeg": {"schema": {"type": "string", "format": "binary"}}}},
         400: {"model": CatalogErrorResponse, "description": "Некорректный идентификатор трека"},
         401: {"model": CatalogErrorResponse, "description": "Требуется авторизация"},
         404: {"model": CatalogErrorResponse, "description": "Трек не найден (TRACK_NOT_FOUND)"},
+        416: {"model": CatalogErrorResponse, "description": "Запрошенный диапазон недоступен"},
         500: {"model": CatalogErrorResponse, "description": "Внутренняя ошибка сервера"}
     }
 )
-def get_track_audio(db: DbSession, track_id: TrackId) -> StreamingResponse:
+def get_track_audio(
+    db: DbSession,
+    track_id: TrackId,
+    range_header: Annotated[str | None, Header(alias="Range")] = None,
+) -> StreamingResponse:
     track = get_track(db, track_id)
     try:
         root = get_settings().audio_root.resolve()
@@ -105,11 +140,31 @@ def get_track_audio(db: DbSession, track_id: TrackId) -> StreamingResponse:
     except (OSError, RuntimeError, ValueError) as exc:
         raise ApiError(500, "INTERNAL_ERROR", "Внутренняя ошибка сервера") from exc
 
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-store",
+    }
+    start = 0
+    end = file_stat.st_size - 1
+    status_code = 200
+    if range_header is not None:
+        byte_range = _parse_range(range_header, file_stat.st_size)
+        if byte_range is None:
+            raise ApiError(
+                416,
+                "RANGE_NOT_SATISFIABLE",
+                "Запрошенный диапазон недоступен",
+                {**headers, "Content-Range": f"bytes */{file_stat.st_size}"},
+            )
+        start, end = byte_range
+        status_code = 206
+        headers["Content-Range"] = f"bytes {start}-{end}/{file_stat.st_size}"
+
+    content_length = max(end - start + 1, 0)
+    headers["Content-Length"] = str(content_length)
     return StreamingResponse(
-        _iter_audio(path),
+        _iter_audio(path, start, content_length),
+        status_code=status_code,
         media_type="audio/mpeg",
-        headers={
-            "Content-Length": str(file_stat.st_size),
-            "Cache-Control": "private, no-store"
-        }
+        headers=headers,
     )
