@@ -1,3 +1,4 @@
+import { logout } from './api/auth'
 import './App.css'
 import { NavLink, Routes, Route, Navigate } from 'react-router'
 import Catalog from './pages/Catalog'
@@ -32,6 +33,7 @@ function App() {
   }
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
 
   useEffect(() => {
@@ -49,6 +51,25 @@ function App() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+  async function handleUnauthorized() {
+    setCurrentUser(null)
+    setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
+
+    try {
+        await logout()
+    } catch {
+        // Сессия уже недействительна, продолжаем выход локально.
+    }
+}
+
+    window.addEventListener('soundsite:unauthorized', handleUnauthorized)
+
+    return () => {
+        window.removeEventListener('soundsite:unauthorized', handleUnauthorized)
+    }
+}, [])
 
   return (
     <div className="app">
@@ -68,7 +89,14 @@ function App() {
 							<button
 							type="button"
 							className="logout-button"
-							onClick={() => setCurrentUser(null)}
+							onClick={async () => {
+    try {
+        await logout()
+        setCurrentUser(null)
+    } catch {
+        window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
+    }
+}}
 							>
 								Выйти
 							</button>
@@ -100,6 +128,11 @@ function App() {
       </header>
 
       <main className="app-content">
+      {authMessage && (
+    <p className="catalog-error" role="alert">
+        {authMessage}
+    </p>
+)}
         <Routes>
           <Route
           path="/"

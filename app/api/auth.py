@@ -60,3 +60,15 @@ def login(payload: LoginRequest, response: Response, db: DbSession) -> TokenResp
         samesite="lax",
     )
     return TokenResponse(access_token=token, expires_in=settings.access_token_ttl_seconds)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(
+        ACCESS_TOKEN_COOKIE,
+        path="/",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
