@@ -56,7 +56,11 @@ export async function apiRequest<T>(
     }
 
     if (!response.ok) {
-        let errorData: ApiError | undefined
+    if (response.status === 401 && path !== '/auth/login') {
+        window.dispatchEvent(new Event('soundsite:unauthorized'))
+    }
+
+    let errorData: ApiError | undefined
 
         try {
             errorData = (await response.json()) as ApiError

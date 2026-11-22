@@ -118,3 +118,17 @@ def test_invalid_header_is_not_replaced_by_valid_cookie(client, registered_user)
     )
 
     assert_unauthorized(response)
+
+
+def test_logout_deletes_protected_cookie(client, registered_user):
+    login_response = client.post(LOGIN_URL, json=CREDENTIALS)
+    assert login_response.status_code == 200
+    assert "SoundSite2000_audio" in login_response.headers["set-cookie"]
+
+    response = client.post("/api/v1/auth/logout")
+
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"].lower()
+    assert "soundsite2000_audio=" in cookie
+    assert "max-age=0" in cookie
+    assert "path=/" in cookie
