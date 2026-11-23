@@ -141,7 +141,17 @@ function App() {
 
           <Route
             path="/tracks/:id"
-            element={<TrackDetail />}
+            element={
+              <TrackDetail
+                onSessionExpired={
+                  currentUser
+                    ? () => window.dispatchEvent(
+                      new Event('soundsite:unauthorized')
+                    )
+                    : undefined
+                }
+              />
+            }
           />
 
           <Route
