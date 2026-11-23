@@ -60,7 +60,7 @@ function TrackDetailPage({
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [audioError, setAudioError] = useState<string | null>(null)
-    const audioErrorHandled = useRef(false)
+    const audioErrorRequest = useRef<AbortController | null>(null)
 
     useEffect(() => {
         let cancelled = false
@@ -88,25 +88,34 @@ function TrackDetailPage({
 
         return () => {
             cancelled = true
+            audioErrorRequest.current?.abort()
+            audioErrorRequest.current = null
         }
     }, [id])
 
     async function handleAudioError(audioUrl: string) {
-        if (audioErrorHandled.current) return
-        audioErrorHandled.current = true
-        setAudioError('Не удалось вопроизвести аудио. Проверьте подключение к серверу')
+        if(audioErrorRequest.current) return
+
+        const controller = new AbortController
+        audioErrorRequest.current = controller
+        setAudioError('Не удалось воспроизвести аудио. Проверьте подключение к серверу')
 
         try {
             const response = await fetch(audioUrl, {
-                headers: { Range: 'bytes=0-0' },
+                headers: {Range: 'bytes=0-0'},
                 credentials: 'include',
+                signal: controller.signal
             })
 
-            if (response.status === 401) {
+            if (controller.signal.aborted) return
+
+            if (response.status === 401){
                 setAudioError('Для воспроизведения музыки необходимо войти в аккаунт')
                 onSessionExpired?.()
             }
-        } catch {}
+        } catch {
+            // При сбое проверочного запроса оставляем общую ошибку воспроизведения
+        }
     }
 
     return (
@@ -133,17 +142,22 @@ function TrackDetailPage({
                         <p>Жанр: {track.genre}</p>
                         <p>Длительность: {formatDuration(track.duration_ms)}</p>
 
-                        <audio
-                            controls
-                            preload="metadata"
-                            src={track.audio_url}
-                            aria-label={`Воспроизведение: ${track.title}`}
-                            onError={() => void handleAudioError(track.audio_url)}
-                            onCanPlay={() => {
-                                audioErrorHandled.current = false
-                                setAudioError(null)
-                            }}
-                        />
+                        {track.audio_url ? (
+                            <audio
+                                controls
+                                preload="metadata"
+                                src={track.audio_url}
+                                aria-label={`Воспроизведение: ${track.title}`}
+                                onError={() => void handleAudioError(track.audio_url)}
+                                onCanPlay={() => {
+                                    audioErrorRequest.current?.abort()
+                                    audioErrorRequest.current = null
+                                    setAudioError(null)
+                                }}
+                            />
+                        ) : (
+                            <p>Аудио для этого трека недоступно</p>
+                        )}
 
                         {audioError && (
                             <p className="catalog-error" role="alert">
