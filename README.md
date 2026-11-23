@@ -65,6 +65,45 @@ docker compose exec api python -m app.import_tracks tests/data/tracks_sample.jso
 
 Остановить сервисы: `docker compose down`. Остановить и удалить базу: `docker compose down -v`.
 
+## Демотрек для проверки аудиоплеера
+
+Демотрек Melanie Ungar - What Is Love распространяется по лицензии [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Возьмите подготовленный для демо MP3 у команды. Источник записи - [Jamendo](https://www.jamendo.com/track/1204669/what-is-love).
+
+1. Положите MP3 под именем `demo-melanie-ungar-what-is-love.mp3` в папку `SoundSite-2000-audio` рядом с папкой репозитория. Если в `.env` задан `AUDIO_HOST_DIR`, используйте эту папку. Compose подключает её к API по пути `/media/audio`.
+2. Положите рядом `demo-track.json`, подготовленный для демо. Если файла под рукой нет, сохраните этот JSON в UTF-8 под тем же именем.
+
+   ```json
+   [
+     {
+       "id": "demo-melanie-ungar-what-is-love",
+       "title": "What Is Love",
+       "artist": "Melanie Ungar",
+       "album": "What Is Love",
+       "genre": "pop",
+       "duration_ms": 212023,
+       "cover_url": null,
+       "audio_file": "audio/demo-melanie-ungar-what-is-love.mp3",
+       "license": "CC BY 3.0",
+       "license_url": "https://creativecommons.org/licenses/by/3.0/",
+       "source_url": "https://www.jamendo.com/track/1204669/what-is-love"
+     }
+   ]
+   ```
+
+3. Запустите сервисы по инструкции выше и выполните из корня репозитория:
+
+   ```bash
+   docker compose exec api python -m app.import_tracks /media/audio/demo-track.json
+   ```
+
+   При первом импорте ожидается `Добавлено: 1`, при повторном импорте того же файла — `без изменений: 1`. В обоих случаях ожидается `пропущено: 0`.
+
+4. Откройте [метаданные трека](http://127.0.0.1:8080/api/v1/tracks/demo-melanie-ungar-what-is-love). Проверьте название, исполнителя и `duration_ms: 212023`.
+5. Войдите в аккаунт на [сайте](http://127.0.0.1:8080/). В том же браузере откройте [карточку трека](http://127.0.0.1:8080/tracks/demo-melanie-ungar-what-is-love) и проверьте воспроизведение, паузу, громкость и перемотку. Отдачу файла можно отдельно проверить по [прямой ссылке на аудио](http://127.0.0.1:8080/api/v1/tracks/demo-melanie-ungar-what-is-love/audio).
+6. Откройте карточку в приватном окне. Плеер должен показать сообщение о необходимости войти в аккаунт, а прямая ссылка на аудио — вернуть `401 UNAUTHORIZED`.
+
+Для всех шагов используйте `127.0.0.1`. Если в `.env` задан другой `CLIENT_PORT`, подставьте его в ссылки.
+
 ## Проверка запуска
 
 Скрипт проверяет API, клиент, прокси клиента к API и каталог:
