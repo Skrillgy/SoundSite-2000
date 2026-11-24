@@ -20,6 +20,7 @@ def catalog_openapi():
     schema = default_openapi()
     for path in ("/api/v1/tracks", "/api/v1/tracks/{track_id}", "/api/v1/tracks/{track_id}/audio"):
         schema["paths"][path]["get"]["responses"].pop("422", None)
+    schema["paths"]["/api/v1/tracks/{track_id}/audio"]["head"]["responses"].pop("422", None)
     return schema
 
 app.openapi = catalog_openapi
