@@ -1,10 +1,11 @@
 import re
 from collections.abc import Iterator
+from os import stat_result
 from pathlib import Path
 from stat import S_ISREG
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Path as PathParam, Query
+from fastapi import APIRouter, Depends, Header, Path as PathParam, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_, select
 
@@ -74,6 +75,22 @@ def get_track(
     return track
 
 
+def _resolve_audio_file(db: DbSession, track_id: str) -> tuple[Path, stat_result]:
+    track = get_track(db, track_id)
+    try:
+        root = get_settings().audio_root.resolve()
+        relative_path = Path(track.audio_file).relative_to("audio")
+        path = (root / relative_path).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError("Audio path is outside the audio root")
+        file_stat = path.stat()
+        if not S_ISREG(file_stat.st_mode):
+            raise ValueError("Audio path is not a regular file")
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ApiError(500, "INTERNAL_ERROR", "Внутренняя ошибка сервера") from exc
+    return path, file_stat
+
+
 def _iter_audio(path: Path, start: int = 0, length: int | None = None) -> Iterator[bytes]:
     with path.open("rb") as audio_file:
         audio_file.seek(start)
@@ -130,18 +147,7 @@ def get_track_audio(
     track_id: TrackId,
     range_header: Annotated[str | None, Header(alias="Range")] = None,
 ) -> StreamingResponse:
-    track = get_track(db, track_id)
-    try:
-        root = get_settings().audio_root.resolve()
-        relative_path = Path(track.audio_file).relative_to("audio")
-        path = (root / relative_path).resolve()
-        if not path.is_relative_to(root):
-            raise ValueError("Audio path is outside the audio root")
-        file_stat = path.stat()
-        if not S_ISREG(file_stat.st_mode):
-            raise ValueError("Audio path is not a regular file")
-    except (OSError, RuntimeError, ValueError) as exc:
-        raise ApiError(500, "INTERNAL_ERROR", "Внутренняя ошибка сервера") from exc
+    path, file_stat = _resolve_audio_file(db, track_id)
 
     headers = {
         "Accept-Ranges": "bytes",
@@ -170,4 +176,33 @@ def get_track_audio(
         status_code=status_code,
         media_type="audio/mpeg",
         headers=headers,
+    )
+
+
+@router.head(
+    "/{track_id}/audio",
+    dependencies=[Depends(get_audio_user)],
+    response_class=Response,
+    responses={
+        200: {"description": "Заголовки аудиофайла без тела ответа"},
+        400: {"model": CatalogErrorResponse, "description": "Некорректный идентификатор трека"},
+        401: {"model": CatalogErrorResponse, "description": "Требуется авторизация"},
+        404: {"model": CatalogErrorResponse, "description": "Трек не найден (TRACK_NOT_FOUND)"},
+        500: {"model": CatalogErrorResponse, "description": "Внутренняя ошибка сервера"}
+    }
+)
+def head_track_audio(
+    db: DbSession,
+    track_id: TrackId,
+) -> Response:
+    # Range для HEAD не обрабатывается: всегда 200 с длиной целого файла.
+    _, file_stat = _resolve_audio_file(db, track_id)
+    return Response(
+        status_code=200,
+        media_type="audio/mpeg",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, no-store",
+            "Content-Length": str(file_stat.st_size),
+        },
     )

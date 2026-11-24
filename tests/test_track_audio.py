@@ -52,6 +52,15 @@ def assert_full_audio(response):
     assert response.headers["accept-ranges"] == "bytes"
 
 
+def assert_head_audio(response):
+    assert response.status_code == 200
+    assert response.content == b""
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["content-length"] == str(len(AUDIO_BYTES))
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["accept-ranges"] == "bytes"
+
+
 def assert_unauthorized(response):
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
@@ -134,3 +143,53 @@ def test_catalog_record_with_missing_audio_file(client, audio_file, access_token
     response = client.get(AUDIO_URL)
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+def test_head_audio_with_bearer(client, audio_file, access_token):
+    client.cookies.clear()
+    assert_head_audio(client.head(AUDIO_URL, headers=bearer(access_token)))
+
+
+def test_head_audio_with_cookie_from_login(client, audio_file, access_token):
+    assert_head_audio(client.head(AUDIO_URL))
+
+
+def test_head_audio_headers_match_get(client, audio_file, access_token):
+    head_response = client.head(AUDIO_URL)
+    get_response = client.get(AUDIO_URL)
+    assert head_response.status_code == get_response.status_code == 200
+    assert head_response.headers == get_response.headers
+
+
+def test_head_audio_ignores_range_header(client, audio_file, access_token):
+    assert_head_audio(client.head(AUDIO_URL, headers={"Range": "bytes=0-3"}))
+
+
+# Ответы HEAD не содержат тела, поэтому для ошибок проверяется только статус.
+@pytest.mark.parametrize("track_id", ["track-001", "unknown-track"])
+def test_head_audio_without_credentials(client, audio_file, track_id):
+    assert client.head(f"{TRACKS}/{track_id}/audio").status_code == 401
+
+
+@pytest.mark.parametrize("authorization", ["Bearer invalid-token", "Basic dGVzdA==", ""])
+def test_head_invalid_authorization_takes_priority_over_valid_cookie(
+    client, audio_file, access_token, authorization,
+):
+    response = client.head(AUDIO_URL, headers={"Authorization": authorization})
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("use_cookie", [False, True])
+def test_head_expired_audio_credentials(client, audio_file, registered_user, use_cookie):
+    token = create_access_token(UUID(registered_user["id"]), ttl_seconds=-1)
+    headers = {"Cookie": f"{ACCESS_TOKEN_COOKIE}={token}"} if use_cookie else bearer(token)
+    assert client.head(AUDIO_URL, headers=headers).status_code == 401
+
+
+def test_head_unknown_audio_track(client, audio_file, access_token):
+    assert client.head(f"{TRACKS}/unknown-track/audio").status_code == 404
+
+
+def test_head_audio_with_missing_audio_file(client, audio_file, access_token):
+    audio_file.unlink()
+    assert client.head(AUDIO_URL).status_code == 500
