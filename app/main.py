@@ -23,6 +23,7 @@ def catalog_openapi():
         schema["paths"][path]["get"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/tracks/{track_id}/audio"]["head"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/playlists"]["post"]["responses"].pop("422", None)
+    schema["paths"]["/api/v1/playlists"]["get"]["responses"].pop("422", None)
     return schema
 
 app.openapi = catalog_openapi
