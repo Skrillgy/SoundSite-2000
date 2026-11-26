@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, health, tracks, users
+from app.api import auth, health, tracks, users, playlists
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 
@@ -12,6 +12,7 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(tracks.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
+app.include_router(playlists.router, prefix="/api/v1")
 
 default_openapi = app.openapi
 
@@ -21,6 +22,7 @@ def catalog_openapi():
     for path in ("/api/v1/tracks", "/api/v1/tracks/{track_id}", "/api/v1/tracks/{track_id}/audio"):
         schema["paths"][path]["get"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/tracks/{track_id}/audio"]["head"]["responses"].pop("422", None)
+    schema["paths"]["/api/v1/playlists"]["post"]["responses"].pop("422", None)
     return schema
 
 app.openapi = catalog_openapi

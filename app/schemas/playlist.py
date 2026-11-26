@@ -1,0 +1,24 @@
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import BaseModel, StrictBool, StringConstraints, field_serializer
+
+class CreatePlaylistRequest (BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    is_public: StrictBool
+
+class PlaylistResponse(BaseModel):
+    id: UUID
+    owner_id: UUID
+    name: str
+    is_public: bool
+    created_at: datetime
+    updated_at: datetime
+    track_count: int
+
+    @field_serializer("created_at", "updated_at")
+    def serialize_timestamp(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"

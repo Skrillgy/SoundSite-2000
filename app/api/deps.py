@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, TypeAlias
 
 from fastapi import Depends, Request
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
@@ -14,7 +14,7 @@ ACCESS_TOKEN_COOKIE = "SoundSite2000_audio"
 bearer_scheme = HTTPBearer(auto_error=False)
 audio_cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
 
-DbSession = Annotated[Session, Depends(get_db)]
+DbSession: TypeAlias = Annotated[Session, Depends(get_db)]
 
 
 def _require_user(db: Session, token: str | None) -> User:
