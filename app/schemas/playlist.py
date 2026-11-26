@@ -22,3 +22,9 @@ class PlaylistResponse(BaseModel):
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
+
+class PlaylistListResponse(BaseModel):
+    items: list[PlaylistResponse]
+    total: int
+    limit: int
+    offset: int
