@@ -42,4 +42,15 @@ def get_audio_user(
         return _require_user(db, credentials.credentials if credentials else None)
     return _require_user(db, cookie_token)
 
+def get_optional_user(
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> User | None:
+    if "authorization" not in request.headers:
+        return None
+    return get_current_user(db, credentials)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
