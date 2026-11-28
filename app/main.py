@@ -24,6 +24,8 @@ def catalog_openapi():
     schema["paths"]["/api/v1/tracks/{track_id}/audio"]["head"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/playlists"]["post"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/playlists"]["get"]["responses"].pop("422", None)
+    for method in ("get", "patch", "delete"):
+        schema["paths"]["/api/v1/playlists/{playlist_id}"][method]["responses"].pop("422", None)
     return schema
 
 app.openapi = catalog_openapi

@@ -2,11 +2,25 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, StrictBool, StringConstraints, field_serializer
+from pydantic import BaseModel, StrictBool, StringConstraints, field_serializer, field_validator
+
+PlaylistName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 class CreatePlaylistRequest (BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    name: PlaylistName
     is_public: StrictBool
+
+
+class UpdatePlaylistRequest(BaseModel):
+    name: PlaylistName | None = None
+    is_public: StrictBool | None = None
+
+    @field_validator("name", "is_public")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("Значение не может быть null")
+        return value
 
 class PlaylistResponse(BaseModel):
     id: UUID
