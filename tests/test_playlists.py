@@ -213,3 +213,186 @@ def test_update_playlist_rejects_invalid_fields(client, bearer_headers, payload)
     response = client.patch(f"{URL}/{playlist['id']}", headers=bearer_headers, json=payload)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.fixture
+def playlist_tracks_url(client, bearer_headers, db_engine):
+    sample = Path(__file__).parent / "data" / "tracks_sample.json"
+    with Session(db_engine) as db:
+        import_tracks(db, json.loads(sample.read_text(encoding="utf-8")))
+    playlist = _create_playlist(client, bearer_headers, "Музыка", False)
+    return f"{URL}/{playlist['id']}/tracks"
+
+
+def test_playlist_tracks_add_list_delete(client, bearer_headers, playlist_tracks_url):
+    url = playlist_tracks_url
+    headers = bearer_headers
+    ids = ["track_003", "track-001", "track-002"]
+
+    empty = client.get(url, headers=headers)
+    assert empty.status_code == 200
+    assert empty.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
+
+    for track_id in ids:
+        response = client.post(url, json={"track_id": track_id}, headers=headers)
+        assert response.status_code == 204
+        assert response.content == b""
+
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 3
+    assert [item["track"]["id"] for item in data["items"]] == ids
+    assert [item["position"] for item in data["items"]] == [0, 1, 2]
+
+    for item in data["items"]:
+        card = client.get(f"/api/v1/tracks/{item['track']['id']}")
+        assert card.status_code == 200
+        assert item["track"] == card.json()
+
+    page = client.get(url, params={"limit": 1, "offset": 1}, headers=headers)
+    assert page.status_code == 200
+    assert page.json() == {
+        "items": [data["items"][1]], "total": 3, "limit": 1, "offset": 1,
+    }
+
+    beyond = client.get(url, params={"offset": 100}, headers=headers)
+    assert beyond.status_code == 200
+    assert beyond.json() == {"items": [], "total": 3, "limit": 20, "offset": 100}
+
+    duplicate = client.post(url, json={"track_id": ids[0]}, headers=headers)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "TRACK_ALREADY_IN_PLAYLIST"
+
+    for _ in range(2):
+        deleted = client.delete(f"{url}/track-001", headers=headers)
+        assert deleted.status_code == 204
+        assert deleted.content == b""
+
+    remaining = client.get(url, headers=headers).json()
+    assert remaining["total"] == 2
+    assert [item["track"]["id"] for item in remaining["items"]] == [ids[0], ids[2]]
+    assert [item["position"] for item in remaining["items"]] == [0, 1]
+    assert client.get("/api/v1/tracks/track-001").status_code == 200
+
+@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+@pytest.mark.parametrize("is_public", [False, True])
+def test_playlist_tracks_access(
+    client, bearer_headers, playlist_tracks_url, method, is_public,
+):
+    url = playlist_tracks_url
+    playlist_url = url.rsplit("/tracks", 1)[0]
+    changed = client.patch(
+        playlist_url,
+        json={"is_public": is_public},
+        headers=bearer_headers,
+    )
+    assert changed.status_code == 200
+
+    other = client.post(
+        "/api/v1/auth/register",
+        json={"email": "listener@example.com", "password": "correct-password"},
+    )
+    assert other.status_code == 201
+    token = create_access_token(UUID(other.json()["id"]))
+    other_headers = {"Authorization": f"Bearer {token}"}
+
+    def request(headers=None):
+        target = f"{url}/track-001" if method == "DELETE" else url
+        kwargs = {"json": {"track_id": "track-001"}} if method == "POST" else {}
+        return client.request(method, target, headers=headers, **kwargs)
+
+    invalid = request({"Authorization": "Bearer invalid"})
+    assert invalid.status_code == 401
+    assert invalid.json()["error"]["code"] == "UNAUTHORIZED"
+
+    guest = request()
+    if method == "GET":
+        assert guest.status_code == (200 if is_public else 404)
+        if not is_public:
+            assert guest.json()["error"]["code"] == "PLAYLIST_NOT_FOUND"
+    else:
+        assert guest.status_code == 401
+        assert guest.json()["error"]["code"] == "UNAUTHORIZED"
+
+    stranger = request(other_headers)
+    if not is_public:
+        assert stranger.status_code == 404
+        assert stranger.json()["error"]["code"] == "PLAYLIST_NOT_FOUND"
+    elif method == "GET":
+        assert stranger.status_code == 200
+    else:
+        assert stranger.status_code == 403
+        assert stranger.json()["error"]["code"] == "FORBIDDEN"
+
+    unchanged = client.get(url, headers=bearer_headers)
+    assert unchanged.status_code == 200
+    assert unchanged.json()["total"] == 0
+
+    owner = request(bearer_headers)
+    assert owner.status_code == (200 if method == "GET" else 204)
+    if method != "GET":
+        assert owner.content == b""
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+def test_playlist_tracks_unknown_track(
+    client, bearer_headers, playlist_tracks_url, method,
+):
+    url = playlist_tracks_url
+    if method == "POST":
+        response = client.post(
+            url, json={"track_id": "missing-track"}, headers=bearer_headers,
+        )
+    else:
+        response = client.delete(f"{url}/missing-track", headers=bearer_headers)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "TRACK_NOT_FOUND"
+    assert client.get(url, headers=bearer_headers).json()["total"] == 0
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize("track_id", ["bad id!", "трек", "a" * 129])
+def test_playlist_tracks_invalid_track_id(
+    client, bearer_headers, playlist_tracks_url, method, track_id,
+):
+    url = playlist_tracks_url
+    if method == "POST":
+        response = client.post(
+            url, json={"track_id": track_id}, headers=bearer_headers,
+        )
+    else:
+        response = client.delete(f"{url}/{track_id}", headers=bearer_headers)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("params", [
+    {"limit": 0},
+    {"limit": 101},
+    {"offset": -1},
+    {"limit": "abc"},
+    {"offset": "abc"},
+])
+def test_playlist_tracks_invalid_pagination(
+    client, bearer_headers, playlist_tracks_url, params,
+):
+    response = client.get(
+        playlist_tracks_url, params=params, headers=bearer_headers,
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+def test_playlist_tracks_missing_playlist(client, bearer_headers, method):
+    url = f"{URL}/{UUID(int=0)}/tracks"
+    if method == "DELETE":
+        url += "/track-001"
+    kwargs = {"json": {"track_id": "track-001"}} if method == "POST" else {}
+    response = client.request(method, url, headers=bearer_headers, **kwargs)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PLAYLIST_NOT_FOUND"

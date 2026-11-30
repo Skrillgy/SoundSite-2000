@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
+from app.schemas.track import TrackResponse
 
 from pydantic import BaseModel, StrictBool, StringConstraints, field_serializer, field_validator
 
@@ -39,6 +40,24 @@ class PlaylistResponse(BaseModel):
 
 class PlaylistListResponse(BaseModel):
     items: list[PlaylistResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class AddPlaylistTrackRequest(BaseModel):
+    track_id: Annotated[
+        str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    ]
+
+
+class PlaylistTrackResponse(BaseModel):
+    position: int
+    track: TrackResponse
+
+
+class PlaylistTracksResponse(BaseModel):
+    items: list[PlaylistTrackResponse]
     total: int
     limit: int
     offset: int
