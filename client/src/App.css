@@ -386,3 +386,75 @@
 .catalog-search button:hover {
   background-color: var(--color-primary-hover);
 }
+
+.playlist-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  padding: 24px;
+  margin-bottom: 28px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.playlist-create-form h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.playlist-create-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.playlist-create-form input,
+.playlist-create-form select {
+  width: 100%;
+  padding: 12px 14px;
+  background-color: var(--color-input);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.playlist-create-form input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.playlist-create-form input:focus-visible,
+.playlist-create-form select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.playlist-create-form button {
+  padding: 12px 20px;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.playlist-create-form button:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.playlist-create-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.playlist-create-form .catalog-error {
+  margin: 0;
+}

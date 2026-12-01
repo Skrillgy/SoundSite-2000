@@ -6,6 +6,7 @@ import TrackDetail from './pages/TrackDetail'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
+import MyPlaylists from './pages/MyPlaylists'
 import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
 
@@ -83,6 +84,8 @@ function App() {
           {currentUser ? (
 						<>
 							<span>{currentUser.email}</span>
+
+              <NavLink to="/playlists">Мои плейлисты</NavLink>
 
 							<NavLink to="/profile">Профиль</NavLink>
 
@@ -180,6 +183,20 @@ function App() {
 						)
 					}
 					/>
+
+          <Route
+            path="/playlists"
+            element={
+              currentUser ? (
+                <MyPlaylists
+                  key={currentUser.accessToken}
+                  accessToken={currentUser.accessToken}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
         </Routes>
       </main>
     </div>
