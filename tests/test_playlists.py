@@ -557,3 +557,23 @@ def test_reorder_isolates_playlists_and_preserves_editing(
     items = client.get(url, headers=bearer_headers).json()["items"]
     assert [item["track"]["id"] for item in items] == ["track_003", "track-002", "track-001"]
     assert [item["position"] for item in items] == [0, 1, 2]
+
+
+def test_playlist_tracks_openapi_contract(client):
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+
+    cases = [
+        ("/{playlist_id}/tracks", "get", {"200", "400", "401", "404"}),
+        ("/{playlist_id}/tracks", "post", {"204", "400", "401", "403", "404", "409"}),
+        ("/{playlist_id}/tracks/{track_id}", "delete", {"204", "400", "401", "403", "404"}),
+        ("/{playlist_id}/tracks/order", "put", {"204", "400", "401", "403", "404"}),
+    ]
+
+    for suffix, method, expected in cases:
+        operation = paths[URL + suffix][method]
+        assert expected <= set(operation["responses"])
+        assert "422" not in operation["responses"]
+        assert {"HTTPBearer": []} in operation["security"]
+        assert ({} in operation["security"]) == (method == "get")
