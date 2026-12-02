@@ -171,7 +171,16 @@ def delete_playlist(db: DbSession, playlist: OwnedPlaylist) -> Response:
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.get("/{playlist_id}/tracks")
+@router.get(
+        "/{playlist_id}/tracks",
+        responses={
+            400: {"description": "Некорректные параметры запроса"},
+            401: {"description": "Недействительный Bearer-токен"},
+            404: {"description": "Плейлист не найден"},
+            500: {"description": "Внутренняя ошибка сервера"}
+        },
+        openapi_extra={"security": [{}]},
+)
 def list_playlist_tracks(
     db: DbSession,
     playlist: ReadablePlaylist,
