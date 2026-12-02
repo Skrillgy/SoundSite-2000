@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Playlist } from '../types/Playlist'
 import { createPlaylist, getMyPlaylists } from '../api/playlists'
 import { ApiClientError } from '../api/client'
+import { Link } from 'react-router'
 
 const PAGE_SIZE = 20
 
@@ -168,19 +169,25 @@ function MyPlaylists({ accessToken }: MyPlaylistsProps) {
 
             <div className="track-grid">
                 {playlists.map((playlist) => (
-                    <article className="track-card" key={playlist.id}>
-                        <div className="track-cover" aria-hidden="true">
-                            ♪
-                        </div>
+                    <Link
+                        className="track-card-link"
+                        key={playlist.id}
+                        to={`/playlists/${encodeURIComponent(playlist.id)}`}
+                    >
+                        <article className="track-card">
+                            <div className="track-cover" aria-hidden="true">
+                                ♪
+                            </div>
 
-                        <h3>{playlist.name}</h3>
+                            <h3>{playlist.name}</h3>
 
-                        <p>
-                            {playlist.is_public ? 'Публичный' : 'Приватный'}
-                        </p>
+                            <p>
+                                {playlist.is_public ? 'Публичный' : 'Приватный'}
+                            </p>
 
-                        <p>Треков: {playlist.track_count}</p>
-                    </article>
+                            <p>Треков: {playlist.track_count}</p>
+                        </article>
+                    </Link>
                 ))}
             </div>
 

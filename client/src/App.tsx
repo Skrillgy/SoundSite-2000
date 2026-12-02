@@ -7,6 +7,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
 import MyPlaylists from './pages/MyPlaylists'
+import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
 
@@ -195,6 +196,22 @@ function App() {
               ) : (
                 <Navigate to="/login" replace />
               )
+            }
+          />
+
+          <Route
+            path="/playlists/:id"
+            element={
+              <PlaylistDetail
+                accessToken={currentUser?.accessToken}
+                onSessionExpired={
+                  currentUser
+                    ? () => window.dispatchEvent(
+                      new Event('soundsite:unauthorized')
+                    )
+                    : undefined
+                }
+              />
             }
           />
         </Routes>
