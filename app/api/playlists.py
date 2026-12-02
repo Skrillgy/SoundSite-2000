@@ -2,16 +2,27 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Path, Query, Response, status
+from sqlalchemy import func, select, update
 
 from app.api.deps import CurrentUser, DbSession, OptionalUser
 from app.core.errors import ApiError
 from app.models.playlist import Playlist, PlaylistTrack
+from app.models.track import Track
 from app.models.user import User
 from app.schemas.playlist import (
-    CreatePlaylistRequest, PlaylistListResponse, PlaylistResponse, UpdatePlaylistRequest,
+    AddPlaylistTrackRequest,
+    CreatePlaylistRequest,
+    PlaylistListResponse,
+    PlaylistResponse,
+    PlaylistTrackResponse,
+    PlaylistTracksResponse,
+    UpdatePlaylistRequest,
+    ReorderPlaylistTracksRequest,
 )
+from app.schemas.track import TrackResponse
+
+
 
 router = APIRouter(prefix="/playlists", tags=["playlists"])
 
@@ -157,5 +168,166 @@ def update_playlist(
 @router.delete("/{playlist_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_WRITE_ERRORS)
 def delete_playlist(db: DbSession, playlist: OwnedPlaylist) -> Response:
     db.delete(playlist)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.get(
+        "/{playlist_id}/tracks",
+        responses={
+            400: {"description": "Некорректные параметры запроса"},
+            401: {"description": "Недействительный Bearer-токен"},
+            404: {"description": "Плейлист не найден"},
+            500: {"description": "Внутренняя ошибка сервера"}
+        },
+        openapi_extra={"security": [{}]},
+)
+def list_playlist_tracks(
+    db: DbSession,
+    playlist: ReadablePlaylist,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PlaylistTracksResponse:
+    playlist_filter = PlaylistTrack.playlist_id == playlist.id
+    total = db.scalar(
+        select(func.count()).select_from(PlaylistTrack).where(playlist_filter)
+    )
+    items = []
+    if offset < total:
+        rows = db.execute(
+            select(PlaylistTrack.position, Track)
+            .join(Track, Track.id == PlaylistTrack.track_id)
+            .where(playlist_filter)
+            .order_by(PlaylistTrack.position, PlaylistTrack.track_id)
+            .limit(limit)
+            .offset(offset)
+        )
+        items = [
+            PlaylistTrackResponse(
+                position=position,
+                track=TrackResponse.model_validate(track),
+            )
+            for position, track in rows
+        ]
+    return PlaylistTracksResponse(
+        items=items, total=total, limit=limit, offset=offset,
+    )
+
+
+@router.post(
+    "/{playlist_id}/tracks",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        **_WRITE_ERRORS,
+        409: {"description": "Трек уже есть в плейлисте"},
+    },
+)
+def add_playlist_track(
+    payload: AddPlaylistTrackRequest,
+    db: DbSession,
+    playlist: OwnedPlaylist,
+) -> Response:
+    db.execute(
+        select(Playlist.id)
+        .where(Playlist.id == playlist.id)
+        .with_for_update()
+    ).scalar_one()
+
+    if db.get(Track, payload.track_id) is None:
+        raise ApiError(404, "TRACK_NOT_FOUND", "Трек не найден")
+
+    if db.get(PlaylistTrack, (playlist.id, payload.track_id)) is not None:
+        raise ApiError(
+            409, "TRACK_ALREADY_IN_PLAYLIST", "Трек уже есть в плейлисте",
+        )
+
+    last_position = db.scalar(
+        select(func.max(PlaylistTrack.position))
+        .where(PlaylistTrack.playlist_id == playlist.id)
+    )
+    position = 0 if last_position is None else last_position + 1
+    db.add(PlaylistTrack(
+        playlist_id=playlist.id,
+        track_id=payload.track_id,
+        position=position,
+    ))
+    playlist.updated_at = datetime.now(UTC)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{playlist_id}/tracks/{track_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_WRITE_ERRORS,
+)
+def delete_playlist_track(
+    db: DbSession,
+    playlist: OwnedPlaylist,
+    track_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,128}$")],
+) -> Response:
+    db.execute(
+        select(Playlist.id)
+        .where(Playlist.id == playlist.id)
+        .with_for_update()
+    ).scalar_one()
+
+    if db.get(Track, track_id) is None:
+        raise ApiError(404, "TRACK_NOT_FOUND", "Трек не найден")
+
+    entry = db.get(PlaylistTrack, (playlist.id, track_id))
+    if entry is not None:
+        position = entry.position
+        db.delete(entry)
+        db.flush()
+        db.execute(
+            update(PlaylistTrack)
+            .where(
+                PlaylistTrack.playlist_id == playlist.id,
+                PlaylistTrack.position > position,
+            )
+            .values(position=PlaylistTrack.position - 1)
+        )
+        playlist.updated_at = datetime.now(UTC)
+        db.commit()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/{playlist_id}/tracks/order",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_WRITE_ERRORS,
+)
+def reorder_playlist_tracks(
+    payload: ReorderPlaylistTracksRequest,
+    db: DbSession,
+    playlist: OwnedPlaylist,
+) -> Response:
+    db.execute(
+        select(Playlist.id)
+        .where(Playlist.id == playlist.id)
+        .with_for_update()
+    ).scalar_one()
+
+    entries = db.scalars(
+        select(PlaylistTrack)
+        .where(PlaylistTrack.playlist_id == playlist.id)
+    ).all()
+    tracks = {entry.track_id: entry for entry in entries}
+    requested_ids = payload.track_ids
+
+    if (
+        len(requested_ids) != len(set(requested_ids))
+        or set(requested_ids) != set(tracks)
+    ):
+        raise ApiError(
+            400, "INVALID_PLAYLIST_ORDER",
+            "Укажите все треки плейлиста ровно по одному разу",
+        )
+
+    for position, track_id in enumerate(requested_ids):
+        tracks[track_id].position = position
+
+    playlist.updated_at = datetime.now(UTC)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
