@@ -61,3 +61,7 @@ class PlaylistTracksResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ReorderPlaylistTracksRequest(BaseModel):
+    track_ids: list[str]

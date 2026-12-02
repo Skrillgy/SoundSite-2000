@@ -396,3 +396,164 @@ def test_playlist_tracks_missing_playlist(client, bearer_headers, method):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "PLAYLIST_NOT_FOUND"
+
+
+@pytest.fixture
+def filled_playlist_tracks_url(client, bearer_headers, playlist_tracks_url):
+    for track_id in ["track-001", "track-002", "track_003"]:
+        response = client.post(
+            playlist_tracks_url, json={"track_id": track_id}, headers=bearer_headers,
+        )
+        assert response.status_code == 204
+    return playlist_tracks_url
+
+
+def test_reorder_playlist_tracks(client, bearer_headers, filled_playlist_tracks_url):
+    url = filled_playlist_tracks_url
+    order = ["track-002", "track_003", "track-001"]
+    response = client.put(
+        f"{url}/order", json={"track_ids": order}, headers=bearer_headers,
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+
+    result = client.get(url, headers=bearer_headers)
+    assert result.status_code == 200
+    data = result.json()
+    assert data["total"] == 3
+    assert [item["track"]["id"] for item in data["items"]] == order
+    assert [item["position"] for item in data["items"]] == [0, 1, 2]
+    page = client.get(url, params={"limit": 1, "offset": 1}, headers=bearer_headers)
+    assert page.status_code == 200
+    assert page.json() == {
+        "items": [data["items"][1]], "total": 3, "limit": 1, "offset": 1,
+    }
+
+    repeated = client.put(
+        f"{url}/order", json={"track_ids": order}, headers=bearer_headers,
+    )
+    assert repeated.status_code == 204
+    assert client.get(url, headers=bearer_headers).json() == data
+
+
+@pytest.mark.parametrize("order", [
+    ["track-001", "track-001", "track_003"],
+    ["track-002", "track-001"],
+    ["track-002", "track_003", "missing-track"],
+    ["track-002", "track_003", "track-001", "missing-track"],
+    [],
+])
+def test_reorder_rejects_invalid_order(
+    client, bearer_headers, filled_playlist_tracks_url, order,
+):
+    url = filled_playlist_tracks_url
+    before = client.get(url, headers=bearer_headers).json()
+    playlist_url = url.rsplit("/tracks", 1)[0]
+    detail_before = client.get(playlist_url, headers=bearer_headers).json()
+    response = client.put(
+        f"{url}/order", json={"track_ids": order}, headers=bearer_headers,
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_PLAYLIST_ORDER"
+    after = client.get(url, headers=bearer_headers)
+    assert after.status_code == 200
+    assert after.json() == before
+    assert client.get(playlist_url, headers=bearer_headers).json() == detail_before
+
+
+def test_reorder_empty_playlist(client, bearer_headers, playlist_tracks_url):
+    response = client.put(
+        f"{playlist_tracks_url}/order",
+        json={"track_ids": []}, headers=bearer_headers,
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get(playlist_tracks_url, headers=bearer_headers).json() == {
+        "items": [], "total": 0, "limit": 20, "offset": 0,
+    }
+
+
+@pytest.mark.parametrize("is_public", [False, True])
+def test_reorder_access(
+    client, bearer_headers, filled_playlist_tracks_url, is_public,
+):
+    url = filled_playlist_tracks_url
+    changed = client.patch(
+        url.rsplit("/tracks", 1)[0],
+        json={"is_public": is_public}, headers=bearer_headers,
+    )
+    assert changed.status_code == 200
+    other = client.post(
+        "/api/v1/auth/register",
+        json={"email": "other-listener@example.com", "password": "correct-password"},
+    )
+    assert other.status_code == 201
+    token = create_access_token(UUID(other.json()["id"]))
+    before = client.get(url, headers=bearer_headers).json()
+    payload = {"track_ids": ["track_003", "track-002", "track-001"]}
+    for headers, status_code, code in [
+        ({}, 401, "UNAUTHORIZED"),
+        ({"Authorization": "Bearer invalid"}, 401, "UNAUTHORIZED"),
+        ({"Authorization": f"Bearer {token}"},
+         403 if is_public else 404,
+         "FORBIDDEN" if is_public else "PLAYLIST_NOT_FOUND"),
+    ]:
+        response = client.put(f"{url}/order", json=payload, headers=headers)
+        assert response.status_code == status_code
+        assert response.json()["error"]["code"] == code
+        assert client.get(url, headers=bearer_headers).json() == before
+
+    owner = client.put(f"{url}/order", json=payload, headers=bearer_headers)
+    assert owner.status_code == 204
+    assert owner.content == b""
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"track_ids": None}, {"track_ids": "track-001"},
+    {"track_ids": [1]}, {"track_ids": [None]},
+])
+def test_reorder_invalid_payload(
+    client, bearer_headers, filled_playlist_tracks_url, payload,
+):
+    url = filled_playlist_tracks_url
+    before = client.get(url, headers=bearer_headers).json()
+    response = client.put(f"{url}/order", json=payload, headers=bearer_headers)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert client.get(url, headers=bearer_headers).json() == before
+
+
+def test_reorder_missing_playlist(client, bearer_headers):
+    response = client.put(
+        f"{URL}/{UUID(int=0)}/tracks/order",
+        json={"track_ids": []}, headers=bearer_headers,
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PLAYLIST_NOT_FOUND"
+
+
+def test_reorder_isolates_playlists_and_preserves_editing(
+    client, bearer_headers, filled_playlist_tracks_url,
+):
+    url = filled_playlist_tracks_url
+    other = _create_playlist(client, bearer_headers, "Другой", False)
+    other_url = f"{URL}/{other['id']}/tracks"
+    response = client.post(
+        other_url, json={"track_id": "track-001"}, headers=bearer_headers,
+    )
+    assert response.status_code == 204
+    other_before = client.get(other_url, headers=bearer_headers).json()
+    response = client.put(
+        f"{url}/order", headers=bearer_headers,
+        json={"track_ids": ["track_003", "track-001", "track-002"]},
+    )
+    assert response.status_code == 204
+    assert client.get(other_url, headers=bearer_headers).json() == other_before
+    assert client.delete(f"{url}/track-001", headers=bearer_headers).status_code == 204
+    response = client.post(
+        url, json={"track_id": "track-001"}, headers=bearer_headers,
+    )
+    assert response.status_code == 204
+    items = client.get(url, headers=bearer_headers).json()["items"]
+    assert [item["track"]["id"] for item in items] == ["track_003", "track-002", "track-001"]
+    assert [item["position"] for item in items] == [0, 1, 2]

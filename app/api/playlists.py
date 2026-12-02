@@ -18,6 +18,7 @@ from app.schemas.playlist import (
     PlaylistTrackResponse,
     PlaylistTracksResponse,
     UpdatePlaylistRequest,
+    ReorderPlaylistTracksRequest,
 )
 from app.schemas.track import TrackResponse
 
@@ -280,4 +281,44 @@ def delete_playlist_track(
         playlist.updated_at = datetime.now(UTC)
         db.commit()
 
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/{playlist_id}/tracks/order",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_WRITE_ERRORS,
+)
+def reorder_playlist_tracks(
+    payload: ReorderPlaylistTracksRequest,
+    db: DbSession,
+    playlist: OwnedPlaylist,
+) -> Response:
+    db.execute(
+        select(Playlist.id)
+        .where(Playlist.id == playlist.id)
+        .with_for_update()
+    ).scalar_one()
+
+    entries = db.scalars(
+        select(PlaylistTrack)
+        .where(PlaylistTrack.playlist_id == playlist.id)
+    ).all()
+    tracks = {entry.track_id: entry for entry in entries}
+    requested_ids = payload.track_ids
+
+    if (
+        len(requested_ids) != len(set(requested_ids))
+        or set(requested_ids) != set(tracks)
+    ):
+        raise ApiError(
+            400, "INVALID_PLAYLIST_ORDER",
+            "Укажите все треки плейлиста ровно по одному разу",
+        )
+
+    for position, track_id in enumerate(requested_ids):
+        tracks[track_id].position = position
+
+    playlist.updated_at = datetime.now(UTC)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
