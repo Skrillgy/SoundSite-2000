@@ -1,3 +1,4 @@
+import type { Track } from './Track'
 export type Playlist = {
     id: string
     owner_id: string
@@ -16,4 +17,17 @@ export type CreatePlaylistRequest = {
 export type UpdatePlaylistRequest = {
     name?: string
     is_public?: boolean
+}
+
+export type PlaylistTrack = {
+    position: number
+    track: Track
+}
+
+export type AddTrackToPlaylistRequest = {
+    track_id: string
+}
+
+export type UpdatePlaylistTrackOrderRequest = {
+    track_ids: string[]
 }
