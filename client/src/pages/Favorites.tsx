@@ -11,9 +11,29 @@ type FavoritesProps = {
     accessToken: string
 }
 
+function TrackCover({ track }: { track: Track }) {
+    const [imageFailed, setImageFailed] = useState(false)
+
+    return (
+        <div className="track-cover">
+            {track.cover_url && !imageFailed ? (
+                <img
+                    src={track.cover_url}
+                    alt={`Обложка: ${track.title}`}
+                    loading="lazy"
+                    onError={() => setImageFailed(true)}
+                />
+            ) : (
+                '♪'
+            )}
+        </div>
+    )
+}
+
 function Favorites({ accessToken }: FavoritesProps) {
     const [tracks, setTracks] = useState<Track[]>([])
     const [page, setPage] = useState(0)
+    const [reloadKey, setReloadKey] = useState(0)
     const [total, setTotal] = useState(0)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -21,9 +41,6 @@ function Favorites({ accessToken }: FavoritesProps) {
 
     useEffect(() => {
         let cancelled = false
-
-        setIsLoading(true)
-        setError(null)
 
         getFavorites(PAGE_SIZE, page * PAGE_SIZE, accessToken)
             .then((result) => {
@@ -50,10 +67,17 @@ function Favorites({ accessToken }: FavoritesProps) {
         return () => {
             cancelled = true
         }
-    }, [accessToken, page])
+    }, [accessToken, page, reloadKey])
+
+    function changePage(nextPage: number) {
+        setIsLoading(true)
+        setError(null)
+        setTracks([])
+        setPage(nextPage)
+    }
 
     async function handleRemove(trackId: string) {
-        if (removingId) return
+        if (removingId || isLoading) return
 
         setRemovingId(trackId)
         setError(null)
@@ -61,16 +85,13 @@ function Favorites({ accessToken }: FavoritesProps) {
         try {
             await removeFavorite(trackId, accessToken)
 
-            const nextTotal = total - 1
-            setTotal(nextTotal)
+            const nextPage =
+                tracks.length === 1 && page > 0
+                    ? page - 1
+                    : page
 
-            if (tracks.length === 1 && page > 0) {
-                setPage((current) => current - 1)
-            } else {
-                setTracks((current) =>
-                    current.filter((track) => track.id !== trackId),
-                )
-            }
+            changePage(nextPage)
+            setReloadKey((current) => current + 1)
         } catch (error) {
             setError(
                 error instanceof ApiClientError
@@ -105,16 +126,7 @@ function Favorites({ accessToken }: FavoritesProps) {
                             className="track-card-link"
                             to={`/tracks/${encodeURIComponent(track.id)}`}
                         >
-                            <div className="track-cover">
-                                {track.cover_url ? (
-                                    <img
-                                        src={track.cover_url}
-                                        alt={`Обложка: ${track.title}`}
-                                    />
-                                ) : (
-                                    '♫'
-                                )}
-                            </div>
+                            <TrackCover track={track} />
 
                             <h3>{track.title}</h3>
                             <p>{track.artist}</p>
@@ -124,7 +136,7 @@ function Favorites({ accessToken }: FavoritesProps) {
                         <button
                             type="button"
                             className="favorite-button"
-                            disabled={removingId === track.id}
+                            disabled={isLoading || removingId !== null}
                             onClick={() => handleRemove(track.id)}
                         >
                             {removingId === track.id
@@ -139,8 +151,8 @@ function Favorites({ accessToken }: FavoritesProps) {
                 <div className="catalog-pagination">
                     <button
                         type="button"
-                        disabled={page === 0}
-                        onClick={() => setPage((current) => current - 1)}
+                        disabled={removingId !== null || page === 0}
+                        onClick={() => changePage(page - 1)}
                     >
                         Назад
                     </button>
@@ -151,8 +163,8 @@ function Favorites({ accessToken }: FavoritesProps) {
 
                     <button
                         type="button"
-                        disabled={(page + 1) * PAGE_SIZE >= total}
-                        onClick={() => setPage((current) => current + 1)}
+                        disabled={removingId !== null || (page + 1) * PAGE_SIZE >= total}
+                        onClick={() => changePage(page + 1)}
                     >
                         Вперед
                     </button>

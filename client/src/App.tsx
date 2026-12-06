@@ -148,7 +148,10 @@ function App() {
           <Route
   path="/"
   element={
-    <Catalog accessToken={currentUser?.accessToken} />
+    <Catalog
+      key={currentUser?.accessToken ?? 'guest'}
+      accessToken={currentUser?.accessToken}
+    />
   }
 />
 

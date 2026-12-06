@@ -56,6 +56,7 @@ function Catalog({ accessToken }: CatalogProps) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set())
 const [favoritePending, setFavoritePending] = useState<Set<string>>(new Set())
 const [favoriteError, setFavoriteError] = useState<string | null>(null)
+const [favoritesReady, setFavoritesReady] = useState(false)
 
   function changePage(nextPage: number) {
     setIsLoading(true)
@@ -95,10 +96,7 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
   useEffect(() => {
   let cancelled = false
 
-  if (!accessToken) {
-    setFavoriteIds(new Set())
-    return
-  }
+  if (!accessToken) return
 
   async function loadFavorites() {
     try {
@@ -113,6 +111,7 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
       if (!cancelled) {
         setFavoriteIds(ids)
         setFavoriteError(null)
+        setFavoritesReady(true)
       }
     } catch {
       if (!cancelled) {
@@ -130,7 +129,7 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
 
 
   async function toggleFavorite(trackId: string) {
-    if (!accessToken || favoritePending.has(trackId)) return
+    if (!accessToken || !favoritesReady || favoritePending.has(trackId)) return
 
     const isFavorite = favoriteIds.has(trackId)
 
@@ -226,7 +225,6 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
         </p>
       )}
 
-      
 <div className="track-grid">
   {tracks.map((track) => (
     <article className="track-card" key={track.id}>
@@ -247,7 +245,7 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
         <button
           type="button"
           className="favorite-button"
-          disabled={favoritePending.has(track.id)}
+          disabled={!favoritesReady || favoritePending.has(track.id)}
           onClick={() => toggleFavorite(track.id)}
           aria-pressed={favoriteIds.has(track.id)}
         >
