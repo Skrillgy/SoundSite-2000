@@ -1,3 +1,5 @@
+import { getFavorites, addFavorite, removeFavorite } from '../api/favorites'
+import { ApiClientError } from '../api/client'
 import { useEffect, useState } from 'react'
 import type { Track } from '../types/Track'
 import { getTrackPage } from '../api/tracks'
@@ -32,7 +34,11 @@ function TrackCover({ track }: { track: Track }) {
   )
 }
 
-function Catalog() {
+type CatalogProps = {
+  accessToken?: string
+}
+
+function Catalog({ accessToken }: CatalogProps) {
 
   const [searchInput, setSearchInput] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -47,6 +53,10 @@ function Catalog() {
   const [tracks, setTracks] = useState<Track[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set())
+const [favoritePending, setFavoritePending] = useState<Set<string>>(new Set())
+const [favoriteError, setFavoriteError] = useState<string | null>(null)
+const [favoritesReady, setFavoritesReady] = useState(false)
 
   function changePage(nextPage: number) {
     setIsLoading(true)
@@ -82,6 +92,79 @@ function Catalog() {
       cancelled = true
     }
   }, [page, searchQuery, genreFilter, reloadKey])
+
+  useEffect(() => {
+  let cancelled = false
+
+  if (!accessToken) return
+
+  async function loadFavorites() {
+    try {
+      const firstPage = await getFavorites(100, 0, accessToken!)
+      const ids = new Set(firstPage.items.map((track) => track.id))
+
+      for (let offset = 100; offset < firstPage.total; offset += 100) {
+        const page = await getFavorites(100, offset, accessToken!)
+        page.items.forEach((track) => ids.add(track.id))
+      }
+
+      if (!cancelled) {
+        setFavoriteIds(ids)
+        setFavoriteError(null)
+        setFavoritesReady(true)
+      }
+    } catch {
+      if (!cancelled) {
+        setFavoriteError('Не удалось загрузить избранное')
+      }
+    }
+  }
+
+  loadFavorites()
+
+  return () => {
+    cancelled = true
+  }
+}, [accessToken])
+
+
+  async function toggleFavorite(trackId: string) {
+    if (!accessToken || !favoritesReady || favoritePending.has(trackId)) return
+
+    const isFavorite = favoriteIds.has(trackId)
+
+    setFavoritePending((current) => new Set<string>(current).add(trackId))
+    setFavoriteError(null)
+
+    try {
+      if (isFavorite) {
+        await removeFavorite(trackId, accessToken)
+
+        setFavoriteIds((current) => {
+          const next = new Set<string>(current)
+          next.delete(trackId)
+          return next
+        })
+      } else {
+        await addFavorite(trackId, accessToken)
+
+        setFavoriteIds((current) => new Set<string>(current).add(trackId))
+      }
+    } catch (error) {
+      setFavoriteError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Не удалось изменить избранное',
+      )
+    } finally {
+      setFavoritePending((current) => {
+        const next = new Set<string>(current)
+        next.delete(trackId)
+        return next
+      })
+    }
+  }
+
 
   return (
     <section>
@@ -124,6 +207,12 @@ function Catalog() {
         <button type="submit">Найти</button>
       </form>
 
+      {favoriteError && (
+  <p className="catalog-error" role="alert">
+    {favoriteError}
+  </p>
+)}
+
       {isLoading && <p>Загрузка треков...</p>}
 
       {error && <p className="catalog-error">{error}</p>}
@@ -136,25 +225,41 @@ function Catalog() {
         </p>
       )}
 
-      <div className="track-grid">
-        {tracks.map((track) => (
-          <Link
-            className="track-card-link"
-            key={track.id}
-            to={`/tracks/${encodeURIComponent(track.id)}`}
-          >
-            <article className="track-card">
-              <TrackCover track={track} />
+<div className="track-grid">
+  {tracks.map((track) => (
+    <article className="track-card" key={track.id}>
+      <Link
+        className="track-card-link"
+        to={`/tracks/${encodeURIComponent(track.id)}`}
+      >
+        <TrackCover track={track} />
 
-              <h3>{track.title}</h3>
-              <p>{track.artist}</p>
-              <p>Альбом: {track.album ?? 'Не указан'}</p>
-              <p>Жанр: {track.genre}</p>
-              <p>Длительность: {formatDuration(track.duration_ms)}</p>
-            </article>
-          </Link>
-        ))}
-      </div>
+        <h3>{track.title}</h3>
+        <p>{track.artist}</p>
+        <p>Альбом: {track.album ?? 'Не указан'}</p>
+        <p>Жанр: {track.genre}</p>
+        <p>Длительность: {formatDuration(track.duration_ms)}</p>
+      </Link>
+
+      {accessToken && (
+        <button
+          type="button"
+          className="favorite-button"
+          disabled={!favoritesReady || favoritePending.has(track.id)}
+          onClick={() => toggleFavorite(track.id)}
+          aria-pressed={favoriteIds.has(track.id)}
+        >
+          {favoritePending.has(track.id)
+            ? 'Сохранение...'
+            : favoriteIds.has(track.id)
+              ? '♥ В избранном'
+              : '♡ Нравится'}
+        </button>
+      )}
+    </article>
+  ))}
+</div>
+
 
       {!isLoading && total > PAGE_SIZE && (
         <div className="catalog-pagination">

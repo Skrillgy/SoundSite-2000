@@ -631,3 +631,31 @@
     padding: 16px;
   }
 }
+
+.favorite-button {
+  padding: 9px 16px;
+  border: 1px solid #20a995;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #48cbb6;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.favorite-button:hover:not(:disabled) {
+  background-color: #20a995;
+  color: #242033;
+}
+
+.favorite-button[aria-pressed="true"] {
+  background-color: #20a995;
+  color: #242033;
+}
+
+.favorite-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
