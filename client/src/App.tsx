@@ -7,6 +7,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
 import MyPlaylists from './pages/MyPlaylists'
+import Favorites from './pages/Favorites'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
@@ -79,8 +80,14 @@ function App() {
         <h1>Soundsite 2000</h1>
         <nav>
           <NavLink to="/" end>
-            Каталог
-          </NavLink>
+  Каталог
+</NavLink>
+
+{currentUser && (
+  <NavLink to="/favorites">
+    Избранное
+  </NavLink>
+)}
 
           {currentUser ? (
 						<>
@@ -139,9 +146,11 @@ function App() {
 )}
         <Routes>
           <Route
-          path="/"
-          element={<Catalog />}
-          />
+  path="/"
+  element={
+    <Catalog accessToken={currentUser?.accessToken} />
+  }
+/>
 
           <Route
             path="/tracks/:id"
@@ -198,6 +207,20 @@ function App() {
               )
             }
           />
+
+          <Route
+  path="/favorites"
+  element={
+    currentUser ? (
+      <Favorites
+        key={currentUser.accessToken}
+        accessToken={currentUser.accessToken}
+      />
+    ) : (
+      <Navigate to="/login" replace />
+    )
+  }
+/>
 
           <Route
             path="/playlists/:id"
