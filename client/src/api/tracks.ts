@@ -51,6 +51,36 @@ export async function getTrackPage(
     )
 }
 
+export async function getAllTracks(
+    q = '',
+    genre = '',
+): Promise<Track[]> {
+    const pageSize = 100
+    const allTracks: Track[] = []
+    let offset = 0
+
+    while (true) {
+        const page = await getTrackPage(
+            pageSize,
+            offset,
+            q,
+            genre,
+        )
+
+        allTracks.push(...page.items)
+        offset += page.items.length
+
+        if (
+            page.items.length === 0 ||
+            offset >= page.total
+        ) {
+            break
+        }
+    }
+
+    return allTracks
+}
+
 export async function getTrackById(trackId: string): Promise<Track> {
     if (isMockMode) {
         const track = mockTracks.find((item) => item.id === trackId)
