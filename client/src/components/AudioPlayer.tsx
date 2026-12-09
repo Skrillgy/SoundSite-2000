@@ -40,9 +40,16 @@ function AudioPlayer({
     )
 
     useEffect(() => {
+        const audio = audioRef.current
+
         return () => {
             audioErrorRequest.current?.abort()
             audioErrorRequest.current = null
+            if (audio) {
+                audio.pause()
+                audio.removeAttribute('src')
+                audio.load()
+            }
         }
     }, [])
 

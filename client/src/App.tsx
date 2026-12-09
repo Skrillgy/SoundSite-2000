@@ -95,6 +95,8 @@ function App() {
   useEffect(() => {
   async function handleUnauthorized() {
     setCurrentUser(null)
+    setCurrentTrack(null)
+    setPlaybackQueue([])
     setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
 
     try {
@@ -135,16 +137,18 @@ function App() {
 							<NavLink to="/profile">Профиль</NavLink>
 
 							<button
-							type="button"
-							className="logout-button"
-							onClick={async () => {
-    try {
-        await logout()
-        setCurrentUser(null)
-    } catch {
-        window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
-    }
-}}
+							  type="button"
+							  className="logout-button"
+							  onClick={async () => {
+                  try {
+                    await logout()
+                    setCurrentUser(null)
+                    setCurrentTrack(null)
+                    setPlaybackQueue([])
+                  } catch {
+                      window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
+                    }
+                }}
 							>
 								Выйти
 							</button>
