@@ -1,7 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy.orm import Session
@@ -164,3 +164,127 @@ def test_history_openapi(client):
     operation = client.get("/openapi.json").json()["paths"][URL]["get"]
     assert set(operation["responses"]) == {"200", "400", "401", "500"}
     assert operation["security"] == [{"HTTPBearer": []}]
+
+@pytest.mark.parametrize("final_type", ["completed", "stop"])
+def test_history_after_listening_events(client, bearer_headers, db_engine, final_type):
+    sample = Path(__file__).parent / "data" / "tracks_sample.json"
+
+    with Session(db_engine) as db:
+        import_tracks(db, json.loads(sample.read_text(encoding="utf-8")))
+
+    events_url = "/api/v1/listening-events"
+    playback_id = str(uuid4())
+
+    initial = client.get(URL, headers=bearer_headers)
+    assert initial.status_code == 200
+    assert initial.json()["total"] == 0
+
+    states = [
+        ("start", 0, 0, 0),
+        ("progress", 1, 30_000, 30_000),
+        (
+            final_type,
+            2,
+            160_000 if final_type == "completed" else 40_000,
+            160_000 if final_type == "completed" else 40_000
+        )
+    ]
+
+    for event_type, sequence, position_ms, listened_ms in states:
+        event = {
+            "event_id": str(uuid4()),
+            "playback_id": playback_id,
+            "track_id": "track-001",
+            "type": event_type,
+            "sequence": sequence,
+            "position_ms": position_ms,
+            "listened_ms": listened_ms
+        }
+
+        response = client.post(events_url, json=event, headers=bearer_headers)
+        assert response.status_code == 201
+
+        history = client.get(URL, headers=bearer_headers)
+        assert history.status_code == 200
+
+        data = history.json()
+        assert data["total"] == 1
+        assert len(data["items"]) == 1
+
+        item = data["items"][0]
+
+        assert item["playback_id"] == playback_id
+        assert item["track"]["id"] == "track-001"
+        assert item["last_event_type"] == event_type
+        assert item["position_ms"] == position_ms
+        assert item["listened_ms"] == listened_ms
+        assert item["is_closed"] == (event_type in ("completed", "stop"))
+        assert item["is_completed"] == (event_type == "completed")
+
+        if event_type == "completed":
+            assert item["completed_at"] is not None
+        else:
+            assert item["completed_at"] is None
+
+        retry = client.post(events_url, json=event, headers=bearer_headers)
+        assert retry.status_code == 200
+
+        repeated = client.get(URL, headers=bearer_headers)
+        assert repeated.status_code == 200
+        assert repeated.json() == data
+
+def test_history_repeated_track_and_user_isolation(client, bearer_headers, db_engine):
+    sample = Path(__file__).parent / "data" / "tracks_sample.json"
+
+    with Session(db_engine) as db:
+        import_tracks(db, json.loads(sample.read_text(encoding="utf-8")))
+
+    events_url = "/api/v1/listening-events"
+    playback_ids = []
+
+    for _ in range(2):
+        playback_id = str(uuid4())
+        playback_ids.append(playback_id)
+
+        event = {
+            "event_id": str(uuid4()),
+            "playback_id": playback_id,
+            "track_id": "track-001",
+            "type": "start",
+            "sequence": 0,
+            "position_ms": 0,
+            "listened_ms": 0
+        }
+
+        response = client.post(events_url, json=event, headers=bearer_headers)
+        assert response.status_code == 201
+
+    response = client.get(URL, headers=bearer_headers)
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 2
+    assert [item["playback_id"] for item in data["items"]] == (playback_ids[::-1])
+    assert all(item["track"]["id"] == "track-001" for item in data["items"])
+
+    other = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "history-integration@example.com",
+            "password": "correct-password"
+        }
+    )
+    assert other.status_code == 201
+
+    token = create_access_token(UUID(other.json()["id"]))
+
+    response = client.get(URL, headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0
+    }
