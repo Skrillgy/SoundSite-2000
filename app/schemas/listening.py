@@ -16,14 +16,14 @@ class ListeningEventFields(BaseModel):
 
 class ListeningStartRequest(ListeningEventFields):
     type: Literal["start"]
-    sequence: StartCounter
+    sequence: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
     position_ms: StartCounter
     listened_ms: StartCounter
 
 
 class ListeningContinuationRequest(ListeningEventFields):
     type: Literal["progress", "completed", "stop"]
-    sequence: Annotated[int, Field(strict=True, gt=0, le=2**31 - 1)]
+    sequence: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
     position_ms: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
     listened_ms: Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
 
