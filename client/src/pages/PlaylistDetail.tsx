@@ -14,13 +14,14 @@ import { apiRequest, ApiClientError } from '../api/client'
 import type { Playlist, PlaylistTrack } from '../types/Playlist'
 import type { UserResponse } from '../types/Auth'
 import PlaylistTrackPicker from './PlaylistTrackPicker'
-import AudioPlayer from '../components/AudioPlayer'
+import type { Track } from '../types/Track'
 
 const PAGE_SIZE = 100
 
 type PlaylistDetailProps = {
     accessToken?: string
     onSessionExpired?: () => void
+    onPlayTrack?: (track: Track, queue: Track[]) => void
 }
 
 async function loadPlaylistTracks(
@@ -47,7 +48,7 @@ async function loadPlaylistTracks(
 
 function PlaylistDetail({
     accessToken,
-    onSessionExpired,
+    onPlayTrack,
 }: PlaylistDetailProps) {
     const { id } = useParams<{ id: string }>()
 
@@ -67,7 +68,7 @@ function PlaylistDetail({
             key={`${id}:${accessToken ?? ''}`}
             id={id}
             accessToken={accessToken}
-            onSessionExpired={onSessionExpired}
+            onPlayTrack={onPlayTrack}
         />
     )
 }
@@ -75,11 +76,10 @@ function PlaylistDetail({
 function PlaylistDetailPage({
     id,
     accessToken,
-    onSessionExpired,
+    onPlayTrack,
 }: PlaylistDetailProps & { id: string }) {
     const [playlist, setPlaylist] = useState<Playlist | null>(null)
     const [tracks, setTracks] = useState<PlaylistTrack[]>([])
-    const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null)
     const [userId, setUserId] = useState<string | null>(null)
 
     const [isLoading, setIsLoading] = useState(true)
@@ -115,9 +115,9 @@ function PlaylistDetailPage({
         accessToken && playlist && userId === playlist.owner_id,
     )
 
-    const selectedTrack = tracks.find(
-        ({ track }) => track.id === selectedTrackId,
-    )?.track
+    const playbackQueue = tracks
+        .map(({ track }) => track)
+        .filter((track) => Boolean(track.audio_url))
 
     useEffect(() => {
         let cancelled = false
@@ -308,10 +308,6 @@ function PlaylistDetailPage({
                 accessToken,
             )
 
-            setSelectedTrackId((current) =>
-                current === trackId ? null : current
-            )
-
             setTrackMessage('Трек удален из плейлиста')
             await refreshPlaylistTracks()
         } catch (error) {
@@ -490,22 +486,6 @@ function PlaylistDetailPage({
                         </p>
                     )}
 
-                    {accessToken && selectedTrack && (
-                        <div className="playlist-player">
-                            <h3>Сейчас выбрано</h3>
-                            <p>
-                                {selectedTrack.artist} - {selectedTrack.title}
-                            </p>
-
-                            <AudioPlayer
-                                key={selectedTrack.id}
-                                track={selectedTrack}
-                                onSessionExpired={onSessionExpired}
-                                autoPlay
-                            />
-                        </div>
-                    )}
-
                     {tracks.length === 0 && (
                         <p>В плейлисте пока нет треков</p>
                     )}
@@ -527,15 +507,10 @@ function PlaylistDetailPage({
                                     {accessToken && (
                                         <button
                                             type="button"
-                                            disabled={
-                                                !track.audio_url ||
-                                                selectedTrackId === track.id
-                                            }
-                                            onClick={() => setSelectedTrackId(track.id)}
+                                            disabled={!track.audio_url || !onPlayTrack}
+                                            onClick={() => onPlayTrack?.(track, playbackQueue)}
                                         >
-                                            {selectedTrackId === track.id
-                                                ? 'Трек выбран'
-                                                : 'Воспроизвести'}
+                                            Воспроизвести
                                         </button>
                                     )}
                                 </div>

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useLocation } from 'react-router'
 import type { Track } from '../types/Track'
 import { getTrackById } from '../api/tracks'
 import { ApiClientError } from '../api/client'
-import AudioPlayer from '../components/AudioPlayer'
 
 function formatDuration(durationMs: number): string {
     const totalSeconds = Math.floor(durationMs / 1000)
@@ -33,29 +32,47 @@ function TrackCover ({ track }: { track: Track }) {
 
 type TrackDetailProps = {
     onSessionExpired?: () => void
+    onPlayTrack?: (track: Track, queue: Track[]) => void
 }
 
-function TrackDetail({ onSessionExpired }: TrackDetailProps) {
+function TrackDetail({ onPlayTrack }: TrackDetailProps) {
     const { id } = useParams<{ id: string }>()
+    const location = useLocation()
+
+    const routeState = location.state as { queue?: Track[] } | null
+    const queue = Array.isArray(routeState?.queue)
+        ? routeState.queue
+        : []
 
     if (!id) {
         return (
             <section className="track-detail">
                 <Link to="/">Вернуться к каталогу</Link>
-                <p className="catalog-error" role="alert">Трек не найден</p>
+                <p className="catalog-error" role="alert">
+                    Трек не найден
+                </p>
             </section>
         )
     }
 
-    return <TrackDetailPage key={id} id={id} onSessionExpired={onSessionExpired} />
+    return (
+        <TrackDetailPage
+            key={id}
+            id={id}
+            queue={queue}
+            onPlayTrack={onPlayTrack}
+        />
+    )
 }
 
 function TrackDetailPage({
     id,
-    onSessionExpired,
+    queue,
+    onPlayTrack,
 }: {
     id: string
-    onSessionExpired?: () => void
+    queue: Track[]
+    onPlayTrack?: (track: Track, queue: Track[]) => void
 }) {
     const [track, setTrack] = useState<Track | null>(null)
     const [isLoading, setIsLoading] = useState(true)
@@ -90,6 +107,13 @@ function TrackDetailPage({
         }
     }, [id])
 
+    const playbackQueue =
+        track && queue.some((item) => item.id === track.id)
+            ? queue
+            : track
+                ? [track]
+                : []
+
     return (
         <section className="track-detail">
             <Link to="/">Вернуться к каталогу</Link>
@@ -114,11 +138,13 @@ function TrackDetailPage({
                         <p>Жанр: {track.genre}</p>
                         <p>Длительность: {formatDuration(track.duration_ms)}</p>
 
-                        <AudioPlayer
-                            key={track.id}
-                            track={track}
-                            onSessionExpired={onSessionExpired}
-                        />
+                        <button
+                            type="button"
+                            disabled={!track.audio_url || !onPlayTrack}
+                            onClick={() => onPlayTrack?.(track, playbackQueue)}
+                        >
+                            Воспроизвести
+                        </button>
 
                         <p>Лицензия: {track.license}</p>
 

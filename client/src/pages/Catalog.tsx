@@ -2,7 +2,7 @@ import { getFavorites, addFavorite, removeFavorite } from '../api/favorites'
 import { ApiClientError } from '../api/client'
 import { useEffect, useState } from 'react'
 import type { Track } from '../types/Track'
-import { getTrackPage } from '../api/tracks'
+import { getAllTracks } from '../api/tracks'
 import { Link } from 'react-router'
 
 function formatDuration(durationMs: number): string {
@@ -49,8 +49,15 @@ function Catalog({ accessToken }: CatalogProps) {
   const [reloadKey, setReloadKey] = useState(0)
 
   const [page, setPage] = useState(0)
-  const [total, setTotal] = useState(0)
-  const [tracks, setTracks] = useState<Track[]>([])
+  const [allTracks, setAllTracks] = useState<Track[]>([])
+
+  const tracks = allTracks.slice(
+    page * PAGE_SIZE,
+    (page + 1) * PAGE_SIZE,
+  )
+
+  const total = allTracks.length
+
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set())
@@ -59,23 +66,18 @@ const [favoriteError, setFavoriteError] = useState<string | null>(null)
 const [favoritesReady, setFavoritesReady] = useState(false)
 
   function changePage(nextPage: number) {
-    setIsLoading(true)
-    setError(null)
-    setTracks([])
     setPage(nextPage)
   }
 
   useEffect(() => {
     let cancelled = false
 
-    getTrackPage(PAGE_SIZE, page * PAGE_SIZE, searchQuery, genreFilter)
+    getAllTracks(searchQuery, genreFilter)
       .then((result) => {
         if (!cancelled) {
-          setTracks(result.items)
-          setTotal(result.total)
+          setAllTracks(result)
         }
       })
-
       .catch((error) => {
         if (!cancelled) {
           console.error('Ошибка загрузки треков:', error)
@@ -88,10 +90,10 @@ const [favoritesReady, setFavoritesReady] = useState(false)
         }
       })
 
-    return () => {
-      cancelled = true
-    }
-  }, [page, searchQuery, genreFilter, reloadKey])
+      return () => {
+        cancelled = true
+      }
+  }, [searchQuery, genreFilter, reloadKey])
 
   useEffect(() => {
   let cancelled = false
@@ -180,8 +182,7 @@ const [favoritesReady, setFavoritesReady] = useState(false)
 
           setIsLoading(true)
           setError(null)
-          setTracks([])
-          setTotal(0)
+          setAllTracks([])
           setPage(0)
           setSearchQuery(nextQuery)
           setGenreFilter(nextGenre)
@@ -231,6 +232,9 @@ const [favoritesReady, setFavoritesReady] = useState(false)
       <Link
         className="track-card-link"
         to={`/tracks/${encodeURIComponent(track.id)}`}
+        state={{
+          queue: allTracks.filter((item) => Boolean(item.audio_url)),
+        }}
       >
         <TrackCover track={track} />
 

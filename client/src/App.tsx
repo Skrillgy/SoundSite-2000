@@ -1,6 +1,13 @@
 import { logout } from './api/auth'
 import './App.css'
-import { NavLink, Routes, Route, Navigate } from 'react-router'
+import {
+  NavLink,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from 'react-router'
 import Catalog from './pages/Catalog'
 import TrackDetail from './pages/TrackDetail'
 import Login from './pages/Login'
@@ -11,6 +18,8 @@ import Favorites from './pages/Favorites'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
+import AudioPlayer from './components/AudioPlayer'
+import type { Track } from './types/Track'
 
 type AuthUser = {
   email: string
@@ -20,6 +29,9 @@ type AuthUser = {
 type ApiStatus = 'checking' | 'online' | 'offline'
 
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
   const [theme, setTheme] = useState<'lavender' | 'terracotta'>(() => {
     const savedTheme = localStorage.getItem('soundsite-theme')
 
@@ -38,6 +50,31 @@ function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
+
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null)
+  const [playbackQueue, setPlaybackQueue] = useState<Track[]>([])
+  const [autoPlayRequest, setAutoPlayRequest] = useState(0)
+
+  function handlePlayTrack(track: Track, queue: Track[]) {
+    setPlaybackQueue(queue)
+    setCurrentTrack(track)
+    setAutoPlayRequest((request) => request + 1)
+  }
+
+  function handleGlobalTrackChange(track: Track) {
+    setCurrentTrack(track)
+    setAutoPlayRequest((request) => request + 1)
+
+    if (location.pathname.startsWith('/tracks/')) {
+      navigate(
+        `/tracks/${encodeURIComponent(track.id)}`,
+        {
+          replace: true,
+          state: { queue: playbackQueue },
+        },
+      )
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -58,6 +95,8 @@ function App() {
   useEffect(() => {
   async function handleUnauthorized() {
     setCurrentUser(null)
+    setCurrentTrack(null)
+    setPlaybackQueue([])
     setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
 
     try {
@@ -98,16 +137,18 @@ function App() {
 							<NavLink to="/profile">Профиль</NavLink>
 
 							<button
-							type="button"
-							className="logout-button"
-							onClick={async () => {
-    try {
-        await logout()
-        setCurrentUser(null)
-    } catch {
-        window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
-    }
-}}
+							  type="button"
+							  className="logout-button"
+							  onClick={async () => {
+                  try {
+                    await logout()
+                    setCurrentUser(null)
+                    setCurrentTrack(null)
+                    setPlaybackQueue([])
+                  } catch {
+                      window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
+                    }
+                }}
 							>
 								Выйти
 							</button>
@@ -159,6 +200,7 @@ function App() {
             path="/tracks/:id"
             element={
               <TrackDetail
+                onPlayTrack={handlePlayTrack}
                 onSessionExpired={
                   currentUser
                     ? () => window.dispatchEvent(
@@ -230,6 +272,7 @@ function App() {
             element={
               <PlaylistDetail
                 accessToken={currentUser?.accessToken}
+                onPlayTrack={handlePlayTrack}
                 onSessionExpired={
                   currentUser
                     ? () => window.dispatchEvent(
@@ -241,6 +284,24 @@ function App() {
             }
           />
         </Routes>
+
+        {currentTrack && (
+          <div className="global-audio-player">
+            <AudioPlayer
+              track={currentTrack}
+              queue={playbackQueue}
+              onTrackChange={handleGlobalTrackChange}
+              autoPlayRequest={autoPlayRequest}
+              onSessionExpired={
+                currentUser
+                  ? () => window.dispatchEvent(
+                      new Event('soundsite:unauthorized')
+                    )
+                  : undefined
+              }
+            />
+          </div>
+        )}
       </main>
     </div>
   )
