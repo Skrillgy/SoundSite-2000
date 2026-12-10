@@ -42,16 +42,13 @@ function AudioPlayer({
     useEffect(() => {
         const audio = audioRef.current
 
-        return () => {
+         return () => {
             audioErrorRequest.current?.abort()
             audioErrorRequest.current = null
-            if (audio) {
-                audio.pause()
-                audio.removeAttribute('src')
-                audio.load()
-            }
-        }
-    }, [])
+            lastAutoPlayRequest.current = null
+            audio?.pause()
+         }
+        }, [])
 
     useEffect(() => {
         audioErrorRequest.current?.abort()
@@ -75,11 +72,24 @@ function AudioPlayer({
 
         audio.load()
 
-        void audio.play().catch(() => {
-            setAudioError(
-                'Не удалось начать воспроизведение следующего трека',
-            )
+        let cancelled = false
+
+        void audio.play().catch((error: unknown) => {
+            if (cancelled) return
+
+            if (
+                error instanceof DOMException &&
+                error.name === 'AbortError'
+            ) {
+                return
+            }
+
+            setAudioError ('Не удалось начать воспроизведение трека')
         })
+
+        return () => {
+            cancelled = true
+        }
     }, [track.id, autoPlayRequest])
 
     function selectTrack(index: number) {
