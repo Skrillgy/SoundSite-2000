@@ -3,7 +3,7 @@ from sqlalchemy import create_engine
 
 from app.core.config import get_settings
 from app.db.base import Base
-from app.models import favorite, playlist, track, user  # noqa: F401 (register tables in Base.metadata)
+from app.models import favorite, playlist, track, user, listening # noqa: F401 (register tables in Base.metadata)
 
 target_metadata = Base.metadata
 database_url = get_settings().sqlalchemy_url
