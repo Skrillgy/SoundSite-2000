@@ -309,6 +309,35 @@
 .track-detail-info p {
   margin: 12px 0;
 }
+.track-detail-info > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 16px;
+  padding: 11px 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.track-detail-info > button:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.track-detail-info > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.track-detail-info > button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
 
 .track-detail-info a {
   color: var(--color-link);

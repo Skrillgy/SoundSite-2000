@@ -15,6 +15,7 @@ import Register from './pages/Register'
 import Profile from './pages/Profile'
 import MyPlaylists from './pages/MyPlaylists'
 import Favorites from './pages/Favorites'
+import ListeningHistory from './pages/ListeningHistory'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { useEffect, useState } from 'react'
@@ -125,6 +126,12 @@ function App() {
 {currentUser && (
   <NavLink to="/favorites">
     Избранное
+  </NavLink>
+)}
+
+{currentUser && (
+  <NavLink to="/history">
+    История
   </NavLink>
 )}
 
@@ -266,6 +273,19 @@ function App() {
     )
   }
 />
+<Route
+  path="/history"
+  element={
+    currentUser ? (
+      <ListeningHistory
+        key={currentUser.accessToken}
+        accessToken={currentUser.accessToken}
+      />
+    ) : (
+      <Navigate to="/login" replace />
+    )
+  }
+/>
 
           <Route
             path="/playlists/:id"
@@ -283,26 +303,27 @@ function App() {
               />
             }
           />
-        </Routes>
-
-        {currentTrack && (
-          <div className="global-audio-player">
-            <AudioPlayer
-              track={currentTrack}
-              queue={playbackQueue}
-              onTrackChange={handleGlobalTrackChange}
-              autoPlayRequest={autoPlayRequest}
-              onSessionExpired={
-                currentUser
-                  ? () => window.dispatchEvent(
-                      new Event('soundsite:unauthorized')
-                    )
-                  : undefined
-              }
-            />
-          </div>
-        )}
+                </Routes>
       </main>
+
+      {currentTrack && (
+        <div className="global-audio-player">
+          <AudioPlayer
+            track={currentTrack}
+            queue={playbackQueue}
+            accessToken={currentUser?.accessToken}
+            onTrackChange={handleGlobalTrackChange}
+            autoPlayRequest={autoPlayRequest}
+            onSessionExpired={
+              currentUser
+                ? () => window.dispatchEvent(
+                    new Event('soundsite:unauthorized')
+                  )
+                : undefined
+            }
+          />
+        </div>
+      )}
     </div>
   )
 }
