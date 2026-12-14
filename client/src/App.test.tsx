@@ -100,23 +100,30 @@ vi.mock('./pages/TrackDetail', async () => {
 
 let playCalls = 0
 let pauseCalls = 0
+let isAudioPaused = true
 
 beforeEach(() => {
     vi.restoreAllMocks()
     playCalls = 0
     pauseCalls = 0
+    isAudioPaused = true
 
     vi.spyOn(HTMLMediaElement.prototype, 'load')
         .mockImplementation(() => {})
 
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get')
+        .mockImplementation(() => isAudioPaused)
+
     vi.spyOn(HTMLMediaElement.prototype, 'play')
         .mockImplementation(() => {
+            isAudioPaused = false
             playCalls += 1
             return Promise.resolve()
         })
 
     vi.spyOn(HTMLMediaElement.prototype, 'pause')
         .mockImplementation(() => {
+            isAudioPaused = true
             pauseCalls += 1
         })
 })
@@ -216,8 +223,11 @@ describe('Глобальный аудиоплеер', () => {
             'Воспроизведение: Тестовый трек',
         ) as HTMLAudioElement
 
+        expect(audio.paused).toBe(false)
+
         audio.currentTime = 55
         audio.pause()
+        expect(audio.paused).toBe(true)
 
         const callsBeforeNavigation = playCalls
         const pausesBeforeNavigation = pauseCalls
@@ -239,6 +249,7 @@ describe('Глобальный аудиоплеер', () => {
         )
 
         expect(audioAfterNavigation).toBe(audio)
+        expect(audio.paused).toBe(true)
         expect(audio.currentTime).toBe(55)
         expect(playCalls).toBe(callsBeforeNavigation)
         expect(pauseCalls).toBe(pausesBeforeNavigation)
