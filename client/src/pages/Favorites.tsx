@@ -125,6 +125,7 @@ function Favorites({ accessToken }: FavoritesProps) {
                         <Link
                             className="track-card-link"
                             to={`/tracks/${encodeURIComponent(track.id)}`}
+                            state={{ queue: tracks.filter((item) => Boolean(item.audio_url)) }}
                         >
                             <TrackCover track={track} />
 
