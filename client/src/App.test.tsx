@@ -184,6 +184,7 @@ describe('Глобальный аудиоплеер', () => {
 
         expect(audioAfterNavigation).toBe(audio)
         expect(audio.currentTime).toBe(42)
+        expect(audio.paused).toBe(false)
         expect(playCalls).toBe(callsBeforeNavigation)
 
         await user.click(
@@ -199,7 +200,20 @@ describe('Глобальный аудиоплеер', () => {
         ).toBe(audio)
 
         expect(audio.currentTime).toBe(42)
+        expect(audio.paused).toBe(false)
         expect(playCalls).toBe(callsBeforeNavigation)
+
+        await user.click(
+            screen.getByRole('button', {
+                name: 'Следующий',
+            }),
+        )
+
+        expect(
+            await screen.findByLabelText(
+                'Воспроизведение: Следующий тестовый трек',
+            ),
+        ).toBeTruthy()
     })
 
     it('сохраняет паузу при переходах между страницами', async () => {
