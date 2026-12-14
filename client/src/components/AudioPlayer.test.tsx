@@ -1,0 +1,72 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { sendListeningEvent } from '../api/listening'
+import type { Track } from '../types/Track'
+import AudioPlayer from './AudioPlayer'
+
+vi.mock('../api/listening', () => ({
+    sendListeningEvent: vi.fn(),
+}))
+
+const track: Track = {
+    id: 'track-1',
+    title: 'Тестовый трек',
+    artist: 'Тестовый исполнитель',
+    album: null,
+    genre: 'Test',
+    duration_ms: 180000,
+    cover_url: null,
+    audio_url: '/api/v1/tracks/track-1/audio',
+    license: 'CC BY',
+    license_url: 'https://example.com/license',
+    source_url: 'https://example.com/track',
+}
+
+beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.mocked(sendListeningEvent).mockReset().mockResolvedValue({
+        event_id: 'event-1',
+        playback_id: 'playback-1',
+        accepted: true,
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+})
+
+describe('AudioPlayer и продление сессии', () => {
+    it('использует новый токен для событий, сохраняя тот же элемент audio', async () => {
+        const { rerender } = render(
+            <AudioPlayer track={track} accessToken="old-token" />,
+        )
+        const audio = screen.getByLabelText(
+            'Воспроизведение: Тестовый трек',
+        ) as HTMLAudioElement
+
+        fireEvent.playing(audio)
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledWith(
+                expect.objectContaining({ type: 'start' }),
+                'old-token',
+            )
+        })
+
+        audio.currentTime = 4
+        fireEvent.timeUpdate(audio)
+        rerender(<AudioPlayer track={track} accessToken="new-token" />)
+
+        expect(
+            screen.getByLabelText('Воспроизведение: Тестовый трек'),
+        ).toBe(audio)
+        expect(audio.currentTime).toBe(4)
+
+        audio.currentTime = 8
+        fireEvent.timeUpdate(audio)
+        audio.currentTime = 12
+        fireEvent.timeUpdate(audio)
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledWith(
+                expect.objectContaining({ type: 'progress' }),
+                'new-token',
+            )
+        })
+    })
+})

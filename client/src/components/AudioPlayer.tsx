@@ -163,6 +163,14 @@ function AudioPlayer({
         }
     }, [track.id, finishPlayback])
 
+    useEffect(() => {
+        const session = playbackRef.current
+        if (session && accessToken) {
+            // События продолжают отправляться с новым токеном без пересоздания плеера.
+            session.accessToken = accessToken
+        }
+    }, [accessToken])
+
     function handlePlay() {
         const audio = audioRef.current
         if (!accessToken || !audio) return

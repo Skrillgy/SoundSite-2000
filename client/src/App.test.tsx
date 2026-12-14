@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import {
@@ -10,6 +10,8 @@ import {
     vi,
 } from 'vitest'
 import type { Track } from './types/Track'
+import type { TokenResponse } from './types/Auth'
+import { refreshSession } from './api/auth'
 import App from './App'
 
 const fixtures = vi.hoisted(() => {
@@ -41,10 +43,34 @@ const fixtures = vi.hoisted(() => {
 
 vi.mock('./api/auth', () => ({
     logout: vi.fn().mockResolvedValue(undefined),
+    refreshSession: vi.fn(),
 }))
 
 vi.mock('./api/health', () => ({
     getApiHealth: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('./pages/Login', () => ({
+    default: function MockLogin({
+        onLogin,
+    }: {
+        onLogin: (email: string, token: TokenResponse) => void
+    }) {
+        return (
+            <button
+                type="button"
+                onClick={() =>
+                    onLogin('user@example.com', {
+                        access_token: 'old-token',
+                        token_type: 'Bearer',
+                        expires_in: 100,
+                    })
+                }
+            >
+                Тестовый вход
+            </button>
+        )
+    },
 }))
 
 vi.mock('./pages/Catalog', async () => {
@@ -104,6 +130,7 @@ let isAudioPaused = true
 
 beforeEach(() => {
     vi.restoreAllMocks()
+    vi.mocked(refreshSession).mockReset()
     playCalls = 0
     pauseCalls = 0
     isAudioPaused = true
@@ -128,10 +155,10 @@ beforeEach(() => {
         })
 })
 
-function renderApp() {
+function renderApp(initialEntry = '/') {
     return render(
         <StrictMode>
-            <MemoryRouter initialEntries={['/']}>
+            <MemoryRouter initialEntries={[initialEntry]}>
                 <App />
             </MemoryRouter>
         </StrictMode>,
@@ -267,5 +294,65 @@ describe('Глобальный аудиоплеер', () => {
         expect(audio.currentTime).toBe(55)
         expect(playCalls).toBe(callsBeforeNavigation)
         expect(pauseCalls).toBe(pausesBeforeNavigation)
+    })
+
+    it('продлевает сессию без перезапуска и потери позиции воспроизведения', async () => {
+        vi.useFakeTimers()
+
+        vi.mocked(refreshSession).mockResolvedValue({
+            access_token: 'new-token',
+            token_type: 'Bearer',
+            expires_in: 100,
+        })
+
+        try {
+            renderApp('/login')
+
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Тестовый вход' }),
+            )
+            fireEvent.click(
+                screen.getByRole('link', { name: 'Каталог' }),
+            )
+            fireEvent.click(
+                screen.getByRole('link', {
+                    name: 'Открыть тестовый трек',
+                }),
+            )
+            fireEvent.click(
+                screen.getByRole('button', {
+                    name: 'Воспроизвести тестовый трек',
+                }),
+            )
+
+            const audio = screen.getByLabelText(
+                'Воспроизведение: Тестовый трек',
+            ) as HTMLAudioElement
+            audio.currentTime = 42
+
+            const playsBeforeRefresh = playCalls
+            const pausesBeforeRefresh = pauseCalls
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(79_999)
+            })
+            expect(refreshSession).not.toHaveBeenCalled()
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1)
+            })
+
+            expect(refreshSession).toHaveBeenCalledTimes(1)
+            expect(refreshSession).toHaveBeenCalledWith('old-token')
+            expect(
+                screen.getByLabelText('Воспроизведение: Тестовый трек'),
+            ).toBe(audio)
+            expect(audio.currentTime).toBe(42)
+            expect(audio.paused).toBe(false)
+            expect(playCalls).toBe(playsBeforeRefresh)
+            expect(pauseCalls).toBe(pausesBeforeRefresh)
+        } finally {
+            vi.useRealTimers()
+        }
     })
 })

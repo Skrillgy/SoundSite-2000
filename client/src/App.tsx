@@ -1,4 +1,4 @@
-import { logout } from './api/auth'
+import { logout, refreshSession } from './api/auth'
 import './App.css'
 import {
   NavLink,
@@ -18,6 +18,7 @@ import Favorites from './pages/Favorites'
 import ListeningHistory from './pages/ListeningHistory'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
+import { ApiClientError } from './api/client'
 import { useEffect, useState } from 'react'
 import AudioPlayer from './components/AudioPlayer'
 import type { Track } from './types/Track'
@@ -25,6 +26,7 @@ import type { Track } from './types/Track'
 type AuthUser = {
   email: string
   accessToken: string
+  expiresAt: number
 }
 
 type ApiStatus = 'checking' | 'online' | 'offline'
@@ -113,6 +115,53 @@ function App() {
         window.removeEventListener('soundsite:unauthorized', handleUnauthorized)
     }
 }, [])
+
+  useEffect(() => {
+    const session = currentUser
+    if (!session) return
+
+    let active = true
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined
+
+    async function renewSession() {
+      try {
+        const token = await refreshSession(session.accessToken)
+        if (!active) return
+
+        setCurrentUser({
+          email: session.email,
+          accessToken: token.access_token,
+          expiresAt: Date.now() + token.expires_in * 1000,
+        })
+      } catch (error) {
+        if (
+          !active ||
+          (error instanceof ApiClientError && error.status === 401)
+        ) {
+          return
+        }
+
+        // Сетевой сбой не завершает сессию: пробуем ещё раз до истечения токена.
+        const remainingMs = session.expiresAt - Date.now()
+        if (remainingMs <= 0) return
+
+        refreshTimer = setTimeout(
+          renewSession,
+          Math.min(10_000, Math.max(1000, remainingMs / 2)),
+        )
+      }
+    }
+
+    const remainingMs = Math.max(0, session.expiresAt - Date.now())
+    // Для коротких тестовых TTL обновляем за 20% срока, для обычных — за минуту.
+    const refreshBeforeMs = Math.min(60_000, remainingMs / 5)
+    refreshTimer = setTimeout(renewSession, remainingMs - refreshBeforeMs)
+
+    return () => {
+      active = false
+      clearTimeout(refreshTimer)
+    }
+  }, [currentUser])
 
   return (
     <div className="app">
@@ -223,9 +272,14 @@ function App() {
           path="/login"
           element={
             <Login
-  onLogin={(email, accessToken) =>
-    setCurrentUser({ email, accessToken })
-  }
+  onLogin={(email, token) => {
+    setAuthMessage(null)
+    setCurrentUser({
+      email,
+      accessToken: token.access_token,
+      expiresAt: Date.now() + token.expires_in * 1000,
+    })
+  }}
 />
           }
           />
