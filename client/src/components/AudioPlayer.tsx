@@ -1,9 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import type { ListeningEventType } from '../api/listening'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Track } from '../types/Track'
+import { sendListeningEvent } from '../api/listening'
+
+type PlaybackSession = {
+    id: string
+    trackId: string
+    durationMs: number
+    accessToken: string
+    nextSequence: number
+    listenedMs: number
+    lastPositionMs: number
+    lastProgressSentMs: number
+}
 
 type AudioPlayerProps = {
     track: Track
     queue?: Track[]
+    accessToken?: string
     onTrackChange?: (track: Track) => void
     autoPlayRequest?: number | null
     onSessionExpired?: () => void
@@ -13,6 +27,7 @@ type AudioPlayerProps = {
 function AudioPlayer({
     track,
     queue = [],
+    accessToken,
     onTrackChange,
     autoPlayRequest = null,
     onSessionExpired,
@@ -24,6 +39,8 @@ function AudioPlayer({
     const audioRef = useRef<HTMLAudioElement | null>(null)
     const playAfterTrackChange = useRef(false)
     const lastAutoPlayRequest = useRef<number | null>(null)
+    const playbackRef = useRef<PlaybackSession | null>(null)
+    const eventQueueRef = useRef<Promise<void>>(Promise.resolve())
 
     const currentIndex = queue.findIndex(
         (item) => item.id === track.id,
@@ -92,16 +109,137 @@ function AudioPlayer({
         }
     }, [track.id, autoPlayRequest])
 
+    const enqueueListeningEvent = useCallback((
+        session: PlaybackSession,
+        type: ListeningEventType,
+        positionMs: number,
+    ) => {
+        const event = {
+            event_id: crypto.randomUUID(),
+            playback_id: session.id,
+            track_id: session.trackId,
+            type,
+            sequence: 0,
+            position_ms: positionMs,
+            listened_ms: type === 'start' ? 0 : session.listenedMs,
+        }
+
+        eventQueueRef.current = eventQueueRef.current
+            .then(async () => {
+                if (type !== 'start' && session.nextSequence === 0) return
+
+                event.sequence = session.nextSequence
+                await sendListeningEvent(event, session.accessToken)
+                session.nextSequence += 1
+            })
+            .catch((error: unknown) => {
+                if (type === 'start' && playbackRef.current === session) {
+                    playbackRef.current = null
+                }
+                console.error(`Не удалось отправить событие ${type}:`, error)
+            })
+    }, [])
+
+    const finishPlayback = useCallback((
+    session: PlaybackSession,
+    positionMs = session.lastPositionMs,
+) => {
+    if (playbackRef.current !== session) return
+
+    const type =
+        5 * session.listenedMs >= 4 * session.durationMs
+            ? 'completed'
+            : 'stop'
+
+    playbackRef.current = null
+    enqueueListeningEvent(session, type, positionMs)
+}, [enqueueListeningEvent])
+
+    useEffect(() => {
+        const session = playbackRef.current
+
+        if (session && session.trackId !== track.id) {
+            finishPlayback(session)
+        }
+    }, [track.id, finishPlayback])
+
+    function handlePlay() {
+        const audio = audioRef.current
+        if (!accessToken || !audio) return
+
+        const positionMs = Math.floor(audio.currentTime * 1000)
+        const previousSession = playbackRef.current
+
+        if (previousSession?.trackId === track.id) {
+            previousSession.lastPositionMs = positionMs
+            return
+        }
+
+        if (previousSession) {
+            finishPlayback(previousSession)
+        }
+
+        const session: PlaybackSession = {
+            id: crypto.randomUUID(),
+            trackId: track.id,
+            durationMs: track.duration_ms,
+            accessToken,
+            nextSequence: 0,
+            listenedMs: 0,
+            lastPositionMs: positionMs,
+            lastProgressSentMs: 0,
+        }
+
+        playbackRef.current = session
+        enqueueListeningEvent(session, 'start', 0)
+    }
+
+    function handleTimeUpdate() {
+        const audio = audioRef.current
+        const session = playbackRef.current
+        if (!audio || !session || session.trackId !== track.id) return
+
+        const positionMs = Math.floor(audio.currentTime * 1000)
+        const difference = positionMs - session.lastPositionMs
+
+        if (difference > 0 && difference <= 5000) {
+            session.listenedMs += difference
+        }
+
+        session.lastPositionMs = positionMs
+
+        if (session.listenedMs - session.lastProgressSentMs < 10000) return
+
+        session.lastProgressSentMs = session.listenedMs
+        enqueueListeningEvent(session, 'progress', positionMs)
+    }
+
     function selectTrack(index: number) {
         const nextTrack = queue[index]
-
         if (!nextTrack || !onTrackChange) return
+
+        const session = playbackRef.current
+        const audio = audioRef.current
+
+        if (session?.trackId === track.id) {
+            const positionMs = audio
+                ? Math.floor(audio.currentTime * 1000)
+                : session.lastPositionMs
+            finishPlayback(session, positionMs)
+        }
 
         playAfterTrackChange.current = true
         onTrackChange(nextTrack)
     }
 
     function handleEnded() {
+        const session = playbackRef.current
+        const audio = audioRef.current
+
+        if (session?.trackId === track.id && audio) {
+            finishPlayback(session, Math.floor(audio.currentTime * 1000))
+        }
+
         if (canGoNext) {
             selectTrack(currentIndex + 1)
         }
@@ -154,9 +292,11 @@ function AudioPlayer({
                         ref={audioRef}
                         controls
                         autoPlay={autoPlay}
+                        onTimeUpdate={handleTimeUpdate}
                         preload="metadata"
                         src={track.audio_url}
                         aria-label={`Воспроизведение: ${track.title}`}
+                        onPlaying={handlePlay}
                         onError={() =>
                             void handleAudioError(track.audio_url)
                         }
