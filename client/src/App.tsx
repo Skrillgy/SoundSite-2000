@@ -117,8 +117,8 @@ function App() {
 }, [])
 
   useEffect(() => {
+    if (!currentUser) return
     const session = currentUser
-    if (!session) return
 
     let active = true
     let refreshTimer: ReturnType<typeof setTimeout> | undefined
@@ -143,11 +143,11 @@ function App() {
 
         // Сетевой сбой не завершает сессию: пробуем ещё раз до истечения токена.
         const remainingMs = session.expiresAt - Date.now()
-        if (remainingMs <= 0) return
+        if (remainingMs <= 100) return
 
         refreshTimer = setTimeout(
           renewSession,
-          Math.min(10_000, Math.max(1000, remainingMs / 2)),
+          Math.min(10_000, Math.floor(remainingMs / 2)),
         )
       }
     }
@@ -363,6 +363,7 @@ function App() {
       {currentTrack && (
         <div className="global-audio-player">
           <AudioPlayer
+            key={currentUser?.email ?? 'guest'}
             track={currentTrack}
             queue={playbackQueue}
             accessToken={currentUser?.accessToken}

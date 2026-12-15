@@ -69,4 +69,53 @@ describe('AudioPlayer и продление сессии', () => {
             )
         })
     })
+        it('отправляет отложенный stop предыдущего трека с обновлённым токеном', async () => {
+        let releaseStart = () => {}
+        vi.mocked(sendListeningEvent).mockImplementationOnce(
+            () => new Promise((resolve) => {
+                releaseStart = () => resolve({
+                    event_id: 'event-1',
+                    playback_id: 'playback-1',
+                    accepted: true,
+                })
+            }),
+        )
+
+        const nextTrack: Track = {
+            ...track,
+            id: 'track-2',
+            title: 'Второй трек',
+            audio_url: '/api/v1/tracks/track-2/audio',
+        }
+
+        const { rerender } = render(
+            <AudioPlayer track={track} accessToken="old-token" />,
+        )
+        const audio = screen.getByLabelText('Воспроизведение: Тестовый трек')
+        fireEvent.playing(audio)
+
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledWith(
+                expect.objectContaining({ type: 'start', track_id: track.id }),
+                'old-token',
+            )
+        })
+
+        rerender(<AudioPlayer track={nextTrack} accessToken="old-token" />)
+        expect(sendListeningEvent).toHaveBeenCalledTimes(1)
+        rerender(<AudioPlayer track={nextTrack} accessToken="new-token" />)
+
+        releaseStart()
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    type: 'stop',
+                    track_id: track.id,
+                    sequence: 1,
+                }),
+                'new-token',
+            )
+        })
+    })
 })

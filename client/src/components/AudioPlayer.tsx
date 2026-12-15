@@ -7,7 +7,6 @@ type PlaybackSession = {
     id: string
     trackId: string
     durationMs: number
-    accessToken: string
     nextSequence: number
     listenedMs: number
     lastPositionMs: number
@@ -40,6 +39,7 @@ function AudioPlayer({
     const playAfterTrackChange = useRef(false)
     const lastAutoPlayRequest = useRef<number | null>(null)
     const playbackRef = useRef<PlaybackSession | null>(null)
+    const latestAccessTokenRef = useRef(accessToken)
     const eventQueueRef = useRef<Promise<void>>(Promise.resolve())
 
     const currentIndex = queue.findIndex(
@@ -129,7 +129,10 @@ function AudioPlayer({
                 if (type !== 'start' && session.nextSequence === 0) return
 
                 event.sequence = session.nextSequence
-                await sendListeningEvent(event, session.accessToken)
+                const token = latestAccessTokenRef.current
+                if (!token) return
+
+                await sendListeningEvent(event, token)
                 session.nextSequence += 1
             })
             .catch((error: unknown) => {
@@ -164,10 +167,10 @@ function AudioPlayer({
     }, [track.id, finishPlayback])
 
     useEffect(() => {
-        const session = playbackRef.current
-        if (session && accessToken) {
-            // События продолжают отправляться с новым токеном без пересоздания плеера.
-            session.accessToken = accessToken
+        latestAccessTokenRef.current = accessToken
+
+        return () => {
+            latestAccessTokenRef.current = undefined
         }
     }, [accessToken])
 
@@ -191,7 +194,6 @@ function AudioPlayer({
             id: crypto.randomUUID(),
             trackId: track.id,
             durationMs: track.duration_ms,
-            accessToken,
             nextSequence: 0,
             listenedMs: 0,
             lastPositionMs: positionMs,

@@ -355,4 +355,38 @@ describe('Глобальный аудиоплеер', () => {
             vi.useRealTimers()
         }
     })
+    it('повторяет refresh до истечения токена, если осталось меньше секунды', async () => {
+        vi.useFakeTimers()
+        vi.mocked(refreshSession)
+            .mockImplementationOnce(
+                () => new Promise((_, reject) => {
+                    setTimeout(() => reject(new Error('Network error')), 19_500)
+                }),
+            )
+            .mockResolvedValueOnce({
+                access_token: 'new-token',
+                token_type: 'Bearer',
+                expires_in: 100,
+            })
+
+        try {
+            renderApp('/login')
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Тестовый вход' }),
+            )
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(99_500)
+            })
+            expect(refreshSession).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(250)
+            })
+            expect(refreshSession).toHaveBeenCalledTimes(2)
+            expect(refreshSession).toHaveBeenLastCalledWith('old-token')
+        } finally {
+            vi.useRealTimers()
+        }
+    })
 })
