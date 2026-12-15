@@ -5,7 +5,7 @@ import { apiRequest, ApiClientError } from '../api/client'
 import type { LoginRequest, TokenResponse } from '../types/Auth'
 
 type LoginProps = {
-    onLogin: (email: string, accessToken: string) => void
+    onLogin: (email: string, token: TokenResponse) => void
 }
 
 function Login({ onLogin }: LoginProps) {
@@ -31,7 +31,7 @@ async function handleSubmit(event: FormEvent<HTMLFormElement>) {
             },
         )
 
-        onLogin(email, token.access_token)
+        onLogin(email, token)
         setMessage('Вход выполнен успешно!')
     } catch (error) {
         if (error instanceof ApiClientError) {
