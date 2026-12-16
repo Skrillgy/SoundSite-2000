@@ -27,6 +27,16 @@ class TrackListResponse(BaseModel):
     limit: int
     offset: int
 
+class SimilarTrackItem(BaseModel):
+    track: TrackResponse
+    score: int
+
+class SimilarTracksResponse(BaseModel):
+    items: list[SimilarTrackItem]
+    total: int
+    limit: int
+    offset: int
+
 class CatalogError(BaseModel):
     code: str
     message: str
