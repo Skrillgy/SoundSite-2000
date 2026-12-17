@@ -21,6 +21,7 @@ type AudioPlayerProps = {
     autoPlayRequest?: number | null
     onSessionExpired?: () => void
     autoPlay?: boolean
+    blindMode?: boolean
 }
 
 function AudioPlayer({
@@ -31,6 +32,7 @@ function AudioPlayer({
     autoPlayRequest = null,
     onSessionExpired,
     autoPlay = false,
+    blindMode = false,
 }: AudioPlayerProps) {
     const [audioError, setAudioError] = useState<string | null>(null)
 
@@ -305,7 +307,11 @@ function AudioPlayer({
                         onTimeUpdate={handleTimeUpdate}
                         preload="metadata"
                         src={track.audio_url}
-                        aria-label={`Воспроизведение: ${track.title}`}
+                        aria-label={
+                        blindMode
+                        ? 'Воспроизведение скрытого трека'
+                        : `Воспроизведение: ${track.title}`
+                        }
                         onPlaying={handlePlay}
                         onError={() =>
                             void handleAudioError(track.audio_url)

@@ -16,6 +16,7 @@ import Profile from './pages/Profile'
 import MyPlaylists from './pages/MyPlaylists'
 import Favorites from './pages/Favorites'
 import ListeningHistory from './pages/ListeningHistory'
+import SoundBlind from './pages/SoundBlind'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { ApiClientError } from './api/client'
@@ -57,14 +58,34 @@ function App() {
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null)
   const [playbackQueue, setPlaybackQueue] = useState<Track[]>([])
   const [autoPlayRequest, setAutoPlayRequest] = useState(0)
+  const [soundBlindActive, setSoundBlindActive] = useState(false)
 
-  function handlePlayTrack(track: Track, queue: Track[]) {
+  useEffect(() => {
+    setSoundBlindActive(location.pathname === '/sound-blind')
+}, [location.pathname])
+
+    
+    function handlePlayTrack(track: Track, queue: Track[]) {
+    setSoundBlindActive(false)
     setPlaybackQueue(queue)
     setCurrentTrack(track)
     setAutoPlayRequest((request) => request + 1)
   }
 
+  function handleSoundBlindTrack(track: Track) {
+    setSoundBlindActive(true)
+    setPlaybackQueue([])
+    setCurrentTrack(track)
+}
+
+  function handleSoundBlindReveal(track: Track) {
+    setCurrentTrack((current) =>
+        current?.id === track.id ? track : current,
+    )
+}
+
   function handleGlobalTrackChange(track: Track) {
+    setSoundBlindActive(false)
     setCurrentTrack(track)
     setAutoPlayRequest((request) => request + 1)
 
@@ -98,6 +119,7 @@ function App() {
   useEffect(() => {
   async function handleUnauthorized() {
     setCurrentUser(null)
+    setSoundBlindActive(false)
     setCurrentTrack(null)
     setPlaybackQueue([])
     setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
@@ -184,6 +206,12 @@ function App() {
   </NavLink>
 )}
 
+{currentUser && (
+  <NavLink to="/sound-blind">
+    Sound Blind
+  </NavLink>
+)}
+
           {currentUser ? (
 						<>
 							<span>{currentUser.email}</span>
@@ -200,6 +228,7 @@ function App() {
                     await logout()
                     setCurrentUser(null)
                     setCurrentTrack(null)
+                    setSoundBlindActive(false)
                     setPlaybackQueue([])
                   } catch {
                       window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
@@ -341,6 +370,20 @@ function App() {
   }
 />
 
+ <Route
+  path="/sound-blind"
+  element={
+    currentUser ? (
+      <SoundBlind
+    accessToken={currentUser.accessToken}
+    onStartTrack={handleSoundBlindTrack}
+    onRevealTrack={handleSoundBlindReveal}
+/>
+    ) : (
+      <Navigate to="/login" replace />
+    )
+  }
+/>
           <Route
             path="/playlists/:id"
             element={
@@ -365,10 +408,11 @@ function App() {
           <AudioPlayer
             key={currentUser?.email ?? 'guest'}
             track={currentTrack}
+            blindMode={soundBlindActive}
             queue={playbackQueue}
             accessToken={currentUser?.accessToken}
             onTrackChange={handleGlobalTrackChange}
-            autoPlayRequest={autoPlayRequest}
+            autoPlayRequest={soundBlindActive ? null : autoPlayRequest}
             onSessionExpired={
               currentUser
                 ? () => window.dispatchEvent(
