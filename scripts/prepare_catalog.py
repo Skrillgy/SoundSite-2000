@@ -36,6 +36,19 @@ def make_track(row, filename):
 def prepare_catalog(rows, audio_dir):
     release = audio_dir / "tracks.json"
     durations = {}
+
+    covers = {}
+
+    for source in (
+        audio_dir / "catalog.json",
+        audio_dir / "catalog_with_covers.json",
+    ):
+        if source.exists():
+            for item in json.loads(
+                source.read_text(encoding="utf-8-sig")
+            ):
+                if item.get("id") and item.get("cover_url"):
+                    covers[item["id"]] = item["cover_url"]
     if release.exists():
         for item in json.loads(release.read_text(encoding="utf-8-sig")):
             durations[item["audio_file"]] = item["duration_ms"]
@@ -61,6 +74,7 @@ def prepare_catalog(rows, audio_dir):
             skipped.append((row["id"], row["title"], reason))
             continue
         track = make_track(row, files[0].name)
+        track["cover_url"] = covers.get(track["id"])
         duration = durations.get(track["audio_file"])
         if type(duration) is int and duration > 0 and abs(duration - track["duration_ms"]) < 1000:
             track["duration_ms"] = duration
