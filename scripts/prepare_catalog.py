@@ -20,7 +20,7 @@ def make_track(row, filename):
         "album": unescape(row["album"]) or None,
         "genre": row["genre"],
         "duration_ms": int(row["duration"]) * 1000,
-        "cover_url": row["cover_url"] or None,
+        "cover_url": None,
         "audio_file": f"audio/{filename}",
         "license": row["license"],
         "license_url": row["license_url"].replace(

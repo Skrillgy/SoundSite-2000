@@ -14,10 +14,13 @@ def row(key="123"):
         "source_url": f"https://www.jamendo.com/track/{key}",
     }
 
-
-def test_catalog_uses_actual_filename(tmp_path):
+@pytest.mark.parametrize("cover_url", [
+    "",
+    "https://example.com/cover.jpg",
+])
+def test_catalog_uses_actual_filename(tmp_path, cover_url):
     (tmp_path / "jamendo-123-my-song.mp3").write_bytes(b"audio")
-    tracks, skipped = prepare_catalog([row()], tmp_path)
+    tracks, skipped = prepare_catalog([dict(row(), cover_url=cover_url)], tmp_path)
     assert not skipped
     track, = tracks
     assert track["id"] == "jamendo-123"
