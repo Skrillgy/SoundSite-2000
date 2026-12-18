@@ -7,13 +7,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Path as PathParam, Query, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, case
 
 from app.api.deps import DbSession, get_audio_user
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.models.track import Track
-from app.schemas.track import TrackListResponse, TrackResponse, CatalogErrorResponse
+from app.schemas.track import TrackListResponse, TrackResponse, CatalogErrorResponse, SimilarTrackItem, SimilarTracksResponse
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
 TrackId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
@@ -74,6 +74,65 @@ def get_track(
         raise ApiError(404, "TRACK_NOT_FOUND", "Трек не найден")
     return track
 
+@router.get(
+         "/{track_id}/similar",
+         response_model=SimilarTracksResponse,
+         responses={
+             400: {
+                 "model": CatalogErrorResponse,
+                 "description": "Некорректные параметры запроса"
+             },
+             404: {
+                 "model": CatalogErrorResponse,
+                 "description": "Трек не найден (TRACK_NOT_FOUND)"
+             },
+             500: {
+                 "model": CatalogErrorResponse,
+                 "description": "Внутренняя ошибка сервера"
+             }
+         }
+)
+def get_similar_tracks(
+    db: DbSession,
+    track_id: TrackId,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0
+) -> SimilarTracksResponse:
+    source = get_track(db, track_id)
+
+    score = (
+        case(((Track.artist == source.artist) & (Track.artist != ""), 3), else_=0)
+        + case(((Track.genre == source.genre) & (Track.genre != ""), 2), else_=0)
+        + case(((Track.album == source.album) & (Track.album != ""), 1), else_=0)
+    )
+    filters = (Track.id != source.id, score > 0)
+
+    total = db.scalar(select(func.count()).select_from(Track).where(*filters))
+    items = []
+
+    if offset <total:
+        track_order = Track.id
+        if db.get_bind().dialect.name == "postgresql":
+            track_order = Track.id.collate("C")
+
+        rows = db.execute(
+            select(Track, score.label("score"))
+            .where(*filters)
+            .order_by(score.desc(), track_order.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        items = [
+            SimilarTrackItem(track=TrackResponse.model_validate(track), score=points)
+            for track, points in rows
+        ]
+
+    return SimilarTracksResponse(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset
+    )
 
 def _resolve_audio_file(db: DbSession, track_id: str) -> tuple[Path, stat_result]:
     track = get_track(db, track_id)
