@@ -4,17 +4,20 @@ import type { SoundBlindTrack } from '../api/soundBlind'
 import { getTrackById } from '../api/tracks'
 import { addFavorite } from '../api/favorites'
 import type { Track } from '../types/Track'
+import { ApiClientError } from '../api/client'
 
 type SoundBlindProps = {
     accessToken: string
     onStartTrack: (track: Track) => void
     onRevealTrack: (track: Track) => void
+    onStopTrack: () => void
 }
 
 export default function SoundBlind({
     accessToken,
     onStartTrack,
     onRevealTrack,
+    onStopTrack,
 }: SoundBlindProps) {
     const [track, setTrack] = useState<SoundBlindTrack | null>(null)
     const [trackDetails, setTrackDetails] = useState<Track | null>(null)
@@ -22,14 +25,23 @@ export default function SoundBlind({
     const [loading, setLoading] = useState(true)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [nextError, setNextError] = useState<'retry' | 'restart' | null>(null)
 
     const requestId = useRef(0)
+    const lastExcludeTrackId = useRef<string | undefined>(undefined)
 
     async function loadNext(excludeTrackId?: string) {
         const currentRequest = ++requestId.current
 
+        lastExcludeTrackId.current = excludeTrackId
+
+        if (track) {
+            onStopTrack()
+        }
+
         setBusy(true)
         setError(null)
+        setNextError(null)
 
         try {
             const result = await getNextSoundBlindTrack(
@@ -57,9 +69,21 @@ export default function SoundBlind({
             setTrackDetails(null)
             setRevealed(false)
             onStartTrack(hiddenTrack)
-        } catch {
+        } catch (err) {
             if (currentRequest === requestId.current) {
-                setError('Не удалось загрузить следующий трек. Попробуйте еще раз.')
+                if (
+                    err instanceof ApiClientError &&
+                    err.status === 404 &&
+                    err.code === 'SOUND_BLIND_NO_TRACKS'
+                ) {
+                    setError('Нет доступных композиций.')
+                    setNextError(excludeTrackId ? 'restart' : 'retry')
+                } else {
+                    setError(
+                        'Не удалось загрузить следующий трек. Попробуйте ещё раз.'
+                    )
+                    setNextError('retry')
+                }
             }
         } finally {
             if (currentRequest === requestId.current) {
@@ -69,13 +93,15 @@ export default function SoundBlind({
         }
     }
 
+    const initialLoad = useRef(loadNext)
+
     useEffect(() => {
-        void loadNext()
+        void initialLoad.current()
 
         return () => {
             requestId.current += 1
         }
-    }, [accessToken])
+    }, [])
 
     async function revealTrack() {
         if (!track || busy || revealed) return
@@ -126,11 +152,41 @@ export default function SoundBlind({
         <main className="sound-blind-page">
             <h1>Sound Blind</h1>
 
+            <p>
+                Открывай новую музыку вслепую. Слушай, раскрывай
+                и сохраняй понравившиеся треки.
+            </p>
+
             {loading && !track && (
                 <p>Загружаем случайный трек...</p>
             )}
 
-            {error && <p className="catalog-error" role="alert">{error}</p>}
+            {error && (
+                <>
+                    <p className="catalog-error" role="alert">
+                        {error}
+                    </p>
+
+                    {nextError && (
+                        <button
+                            type="button"
+                            className="sound-blind-retry"
+                            disabled={busy}
+                            onClick={() =>
+                                void loadNext(
+                                    nextError === 'restart'
+                                        ? undefined
+                                        : lastExcludeTrackId.current,
+                                )
+                            }
+                        >
+                            {nextError === 'restart'
+                                ? 'Начать заново'
+                                : 'Повторить'}
+                        </button>
+                    )}
+                </>
+            )}
 
             {track && (
                 <>

@@ -1052,3 +1052,23 @@
   color: var(--color-link);
   transform: scale(1.12);
 }
+
+.sound-blind-retry {
+    padding: 10px 24px;
+    border: 1px solid var(--color-link);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--color-link);
+    font-size: 15px;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.sound-blind-retry:hover:not(:disabled) {
+    opacity: 0.75;
+}
+
+.sound-blind-retry:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
