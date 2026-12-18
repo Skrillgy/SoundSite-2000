@@ -16,6 +16,7 @@ import Profile from './pages/Profile'
 import MyPlaylists from './pages/MyPlaylists'
 import Favorites from './pages/Favorites'
 import ListeningHistory from './pages/ListeningHistory'
+import SoundBlind from './pages/SoundBlind'
 import PlaylistDetail from './pages/PlaylistDetail'
 import { getApiHealth } from './api/health'
 import { ApiClientError } from './api/client'
@@ -57,14 +58,37 @@ function App() {
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null)
   const [playbackQueue, setPlaybackQueue] = useState<Track[]>([])
   const [autoPlayRequest, setAutoPlayRequest] = useState(0)
+  const [soundBlindActive, setSoundBlindActive] = useState(false)
+  const [soundBlindStopRequest, setSoundBlindStopRequest] = useState(0)
+  const [soundBlindWaiting, setSoundBlindWaiting] = useState(false)
 
   function handlePlayTrack(track: Track, queue: Track[]) {
+    setSoundBlindActive(false)
     setPlaybackQueue(queue)
     setCurrentTrack(track)
     setAutoPlayRequest((request) => request + 1)
   }
 
+  function handleSoundBlindTrack(track: Track) {
+    setSoundBlindActive(true)
+    setSoundBlindWaiting(false)
+    setPlaybackQueue([])
+    setCurrentTrack(track)
+  }
+
+  function handleSoundBlindStop() {
+    setSoundBlindWaiting(true)
+    setSoundBlindStopRequest((request) => request + 1)
+  }
+
+  function handleSoundBlindReveal(track: Track) {
+    setCurrentTrack((current) =>
+      current?.id === track.id ? track : current,
+    )
+  }
+
   function handleGlobalTrackChange(track: Track) {
+    setSoundBlindActive(false)
     setCurrentTrack(track)
     setAutoPlayRequest((request) => request + 1)
 
@@ -96,25 +120,26 @@ function App() {
   }, [])
 
   useEffect(() => {
-  async function handleUnauthorized() {
-    setCurrentUser(null)
-    setCurrentTrack(null)
-    setPlaybackQueue([])
-    setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
+    async function handleUnauthorized() {
+      setCurrentUser(null)
+      setSoundBlindActive(false)
+      setCurrentTrack(null)
+      setPlaybackQueue([])
+      setAuthMessage('Сессия истекла. Пожалуйста, войдите снова.')
 
-    try {
+      try {
         await logout()
-    } catch {
+      } catch {
         // Сессия уже недействительна, продолжаем выход локально.
+      }
     }
-}
 
     window.addEventListener('soundsite:unauthorized', handleUnauthorized)
 
     return () => {
-        window.removeEventListener('soundsite:unauthorized', handleUnauthorized)
+      window.removeEventListener('soundsite:unauthorized', handleUnauthorized)
     }
-}, [])
+  }, [])
 
   useEffect(() => {
     if (!currentUser) return
@@ -169,49 +194,56 @@ function App() {
         <h1>Soundsite 2000</h1>
         <nav>
           <NavLink to="/" end>
-  Каталог
-</NavLink>
+            Каталог
+          </NavLink>
 
-{currentUser && (
-  <NavLink to="/favorites">
-    Избранное
-  </NavLink>
-)}
+          {currentUser && (
+            <NavLink to="/favorites">
+              Избранное
+            </NavLink>
+          )}
 
-{currentUser && (
-  <NavLink to="/history">
-    История
-  </NavLink>
-)}
+          {currentUser && (
+            <NavLink to="/history">
+              История
+            </NavLink>
+          )}
+
+          {currentUser && (
+            <NavLink to="/sound-blind">
+              Sound Blind
+            </NavLink>
+          )}
 
           {currentUser ? (
-						<>
-							<span>{currentUser.email}</span>
+            <>
+              <span>{currentUser.email}</span>
 
               <NavLink to="/playlists">Мои плейлисты</NavLink>
 
-							<NavLink to="/profile">Профиль</NavLink>
+              <NavLink to="/profile">Профиль</NavLink>
 
-							<button
-							  type="button"
-							  className="logout-button"
-							  onClick={async () => {
+              <button
+                type="button"
+                className="logout-button"
+                onClick={async () => {
                   try {
                     await logout()
                     setCurrentUser(null)
                     setCurrentTrack(null)
+                    setSoundBlindActive(false)
                     setPlaybackQueue([])
                   } catch {
-                      window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
-                    }
+                    window.alert('Не удалось выйти из аккаунта. Попробуйте ещё раз.')
+                  }
                 }}
-							>
-								Выйти
-							</button>
-						</>
-					) : (
-						<NavLink to="/login">Вход</NavLink>
-					)}
+              >
+                Выйти
+              </button>
+            </>
+          ) : (
+            <NavLink to="/login">Вход</NavLink>
+          )}
 
           <span
             className={`api-status api-status--${apiStatus}`}
@@ -236,21 +268,21 @@ function App() {
       </header>
 
       <main className="app-content">
-      {authMessage && (
-    <p className="catalog-error" role="alert">
-        {authMessage}
-    </p>
-)}
+        {authMessage && (
+          <p className="catalog-error" role="alert">
+            {authMessage}
+          </p>
+        )}
         <Routes>
           <Route
-  path="/"
-  element={
-    <Catalog
-      key={currentUser?.accessToken ?? 'guest'}
-      accessToken={currentUser?.accessToken}
-    />
-  }
-/>
+            path="/"
+            element={
+              <Catalog
+                key={currentUser?.accessToken ?? 'guest'}
+                accessToken={currentUser?.accessToken}
+              />
+            }
+          />
 
           <Route
             path="/tracks/:id"
@@ -269,36 +301,36 @@ function App() {
           />
 
           <Route
-          path="/login"
-          element={
-            <Login
-  onLogin={(email, token) => {
-    setAuthMessage(null)
-    setCurrentUser({
-      email,
-      accessToken: token.access_token,
-      expiresAt: Date.now() + token.expires_in * 1000,
-    })
-  }}
-/>
-          }
+            path="/login"
+            element={
+              <Login
+                onLogin={(email, token) => {
+                  setAuthMessage(null)
+                  setCurrentUser({
+                    email,
+                    accessToken: token.access_token,
+                    expiresAt: Date.now() + token.expires_in * 1000,
+                  })
+                }}
+              />
+            }
           />
 
           <Route
-          path="/register"
-          element={<Register />}
+            path="/register"
+            element={<Register />}
           />
 
-					<Route
-					path="/profile"
-					element={
-						currentUser ? (
-							<Profile accessToken={currentUser.accessToken} />
-						) : (
-							<Navigate to="/login" replace />
-						)
-					}
-					/>
+          <Route
+            path="/profile"
+            element={
+              currentUser ? (
+                <Profile accessToken={currentUser.accessToken} />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
 
           <Route
             path="/playlists"
@@ -315,32 +347,38 @@ function App() {
           />
 
           <Route
-  path="/favorites"
-  element={
-    currentUser ? (
-      <Favorites
-        key={currentUser.accessToken}
-        accessToken={currentUser.accessToken}
-      />
-    ) : (
-      <Navigate to="/login" replace />
-    )
-  }
-/>
-<Route
-  path="/history"
-  element={
-    currentUser ? (
-      <ListeningHistory
-        key={currentUser.accessToken}
-        accessToken={currentUser.accessToken}
-      />
-    ) : (
-      <Navigate to="/login" replace />
-    )
-  }
-/>
+            path="/favorites"
+            element={
+              currentUser ? (
+                <Favorites
+                  key={currentUser.accessToken}
+                  accessToken={currentUser.accessToken}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              currentUser ? (
+                <ListeningHistory
+                  key={currentUser.accessToken}
+                  accessToken={currentUser.accessToken}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
 
+          <Route
+            path="/sound-blind"
+            element={
+              currentUser ? null : <Navigate to="/login" replace />
+            }
+          />
           <Route
             path="/playlists/:id"
             element={
@@ -357,23 +395,46 @@ function App() {
               />
             }
           />
-                </Routes>
+        </Routes>
+
+        {currentUser && (
+          soundBlindActive || location.pathname === '/sound-blind'
+        ) && (
+            <div hidden={location.pathname !== '/sound-blind'}>
+              <SoundBlind
+                key={currentUser.email}
+                accessToken={currentUser.accessToken}
+                onStartTrack={handleSoundBlindTrack}
+                onRevealTrack={handleSoundBlindReveal}
+                onStopTrack={handleSoundBlindStop}
+              />
+            </div>
+          )}
       </main>
 
       {currentTrack && (
-        <div className="global-audio-player">
+        <div
+            className="global-audio-player"
+            style={
+              soundBlindActive && soundBlindWaiting
+                  ? { display: 'none' }
+                  : undefined
+            }
+        >
           <AudioPlayer
             key={currentUser?.email ?? 'guest'}
             track={currentTrack}
+            blindMode={soundBlindActive}
+            stopRequest={soundBlindStopRequest}
             queue={playbackQueue}
             accessToken={currentUser?.accessToken}
             onTrackChange={handleGlobalTrackChange}
-            autoPlayRequest={autoPlayRequest}
+            autoPlayRequest={soundBlindActive ? null : autoPlayRequest}
             onSessionExpired={
               currentUser
                 ? () => window.dispatchEvent(
-                    new Event('soundsite:unauthorized')
-                  )
+                  new Event('soundsite:unauthorized')
+                )
                 : undefined
             }
           />
