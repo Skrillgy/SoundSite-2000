@@ -53,3 +53,28 @@ def test_catalog_reports_unavailable_tracks(tmp_path):
 def test_catalog_rejects_bad_ids(rows, tmp_path):
     with pytest.raises(ValueError):
         prepare_catalog(rows, tmp_path)
+
+@pytest.mark.parametrize(
+    "catalog_name",
+    ["catalog.json", "catalog_with_covers.json"],
+)
+def test_catalog_preserves_existing_cover(tmp_path, catalog_name):
+    cover_url = "https://usercontent.jamendo.com/cover.jpg"
+
+    (tmp_path / "jamendo-123-my-song.mp3").write_bytes(b"audio")
+
+    existing_catalog = [{
+        "id": "jamendo-123",
+        "cover_url": cover_url,
+    }]
+
+    (tmp_path / catalog_name).write_text(
+        json.dumps(existing_catalog),
+        encoding="utf-8",
+    )
+
+    tracks, skipped = prepare_catalog([row()], tmp_path)
+
+    assert not skipped
+    assert len(tracks) == 1
+    assert tracks[0]["cover_url"] == cover_url
