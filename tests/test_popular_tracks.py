@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.import_tracks import import_tracks
 from tests.test_listening_events import bearer
 
-URL = "/api/v1/tracks/popular"
+URL = "/api/v1/recommendations/popular"
 EVENTS_URL = "/api/v1/listening-events"
 SAMPLE = Path(__file__).parent / "data" / "tracks_sample.json"
 
@@ -65,7 +65,7 @@ def test_popularity_counts_only_accepted_completions(client, catalog, registered
     page = client.get(URL).json()
     track = client.get("/api/v1/tracks/track-001").json()
     assert page == {
-        "items": [{"track": track, "completed_count": 1}],
+        "items": [{"track": track, "score": 1}],
         "total": 1, "limit": 20, "offset": 0,
     }
     assert client.post(EVENTS_URL, json=completed, headers=headers).status_code == 200
@@ -99,7 +99,7 @@ def test_popular_tracks_sort_and_paginate(client, catalog, registered_user):
     assert full.status_code == 200
     data = full.json()
     assert data["total"] == 3
-    assert [(item["track"]["id"], item["completed_count"]) for item in data["items"]] == [
+    assert [(item["track"]["id"], item["score"]) for item in data["items"]] == [
         ("track-002", 3), ("track-001", 1), ("track_003", 1),
     ]
     for offset in (0, 1, 2, 3, 10**30):
@@ -117,3 +117,35 @@ def test_popular_tracks_validate_pagination(client, params):
     response = client.get(URL, params=params)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+def test_popular_tracks_ignores_authorization(client, catalog):
+    response = client.get(
+        URL,
+        headers={"Authorization": "Bearer invalid-token"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0
+    }
+
+
+def test_popular_tracks_openapi(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    paths = response.json()["paths"]
+
+    assert URL in paths
+    assert "/api/v1/tracks/popular" not in paths
+
+    operation = paths[URL]["get"]
+
+    assert "200" in operation["responses"]
+    assert "400" in operation["responses"]
+    assert "422" not in operation["responses"]
+    assert not operation.get("security")

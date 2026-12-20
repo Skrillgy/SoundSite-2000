@@ -20,6 +20,8 @@ from app.schemas.track import (
 )
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
+recommendations_router = APIRouter(prefix="/recommendations", tags=["recommendations"])
+
 TrackId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
 
 
@@ -60,7 +62,7 @@ def list_tracks(
     )
 
 
-@router.get(
+@recommendations_router.get(
     "/popular",
     response_model=PopularTracksResponse,
     responses={
@@ -93,7 +95,7 @@ def get_popular_tracks(
             .offset(offset)
         )
         items = [
-            PopularTrackItem(track=TrackResponse.model_validate(track), completed_count=count)
+            PopularTrackItem(track=TrackResponse.model_validate(track), score=count)
             for track, count in rows
         ]
     return PopularTracksResponse(items=items, total=total, limit=limit, offset=offset)

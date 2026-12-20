@@ -40,7 +40,7 @@ class SimilarTracksResponse(BaseModel):
 
 class PopularTrackItem(BaseModel):
     track: TrackResponse
-    completed_count: int
+    score: int
 
 
 class PopularTracksResponse(BaseModel):
