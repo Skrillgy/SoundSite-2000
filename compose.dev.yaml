@@ -1,0 +1,6 @@
+name: soundsite-2000-dev
+
+services:
+  api:
+    build:
+      target: development

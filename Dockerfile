@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.14-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
@@ -24,3 +24,13 @@ EXPOSE 8000
 
 # Migrations are idempotent, so they can run on every start.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+# Образ для разработки, содержащий тестовые зависимости и тестовые файлы.
+FROM base AS development
+
+RUN uv sync --locked --group dev --no-install-project
+
+COPY tests ./tests
+
+# Образ для промышленной эксплуатации по-прежнему остаётся целевым объектом сборки по умолчанию.
+FROM base AS production
