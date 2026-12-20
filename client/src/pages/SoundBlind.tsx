@@ -3,6 +3,8 @@ import { getNextSoundBlindTrack } from '../api/soundBlind'
 import type { SoundBlindTrack } from '../api/soundBlind'
 import { getTrackById } from '../api/tracks'
 import { addFavorite } from '../api/favorites'
+import { getMyPlaylists, addTrackToPlaylist } from '../api/playlists'
+import type { Playlist } from '../types/Playlist'
 import type { Track } from '../types/Track'
 import { ApiClientError } from '../api/client'
 
@@ -28,6 +30,9 @@ export default function SoundBlind({
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nextError, setNextError] = useState<'retry' | 'restart' | null>(null)
+    const [saveMessage, setSaveMessage] = useState<string | null>(null)
+    const [playlists, setPlaylists] = useState<Playlist[] | null>(null)
+    const [selectedPlaylistId, setSelectedPlaylistId] = useState('')
 
     const requestId = useRef(0)
     const lastExcludeTrackId = useRef<string | undefined>(undefined)
@@ -44,6 +49,9 @@ export default function SoundBlind({
         setBusy(true)
         setError(null)
         setNextError(null)
+        setSaveMessage(null)
+        setPlaylists(null)
+        setSelectedPlaylistId('')
 
         try {
             const result = await getNextSoundBlindTrack(
@@ -106,7 +114,7 @@ export default function SoundBlind({
     }, [])
 
     async function revealTrack() {
-        if (!track || busy || revealed) return
+        if (!track || busy || revealed || nextError) return
         const currentRequest = requestId.current
 
         setBusy(true)
@@ -139,22 +147,123 @@ export default function SoundBlind({
     }
 
     async function saveFavorite() {
-        if (!track || !revealed || busy) return
+        if (!track || !revealed || busy || nextError) return
+
         const currentRequest = requestId.current
 
         setBusy(true)
         setError(null)
+        setSaveMessage(null)
 
         try {
             await addFavorite(track.track_id, accessToken)
+
             if (currentRequest !== requestId.current) return
-            await loadNext(track.track_id)
+
+            setSaveMessage('Трек добавлен в избранное.')
         } catch {
             if (currentRequest === requestId.current) {
-                setError('Не удалось добавить трек в избранное. Попробуйте еще раз.')
+                setError('Не удалось добавить трек в избранное. Попробуйте ещё раз.')
             }
         } finally {
-            if (currentRequest === requestId.current) setBusy(false)
+            if (currentRequest === requestId.current) {
+                setBusy(false)
+            }
+        }
+    }
+
+    async function loadPlaylists() {
+        if (!track || !revealed || busy || nextError) return
+
+        const currentRequest = requestId.current
+
+        setBusy(true)
+        setError(null)
+        setSaveMessage(null)
+        setPlaylists(null)
+        setSelectedPlaylistId('')
+
+        try {
+            const items: Playlist[] = []
+            let offset = 0
+
+            while (true) {
+                const result = await getMyPlaylists(
+                    100,
+                    offset,
+                    accessToken
+                )
+
+                if (currentRequest !== requestId.current) return
+
+                items.push(...result.items)
+                offset += result.items.length
+
+                if (
+                    offset >= result.total ||
+                    result.items.length === 0
+                ) {
+                    break
+                }
+            }
+
+            setPlaylists(items)
+        } catch {
+            if (currentRequest === requestId.current) {
+                setError(
+                    'Не удалось загрузить список плейлистов. Попробуйте ещё раз.'
+                )
+            }
+        } finally {
+            if (currentRequest === requestId.current) {
+                setBusy(false)
+            }
+        }
+    }
+
+    async function saveToPlaylist() {
+        if (
+            !track ||
+            !revealed ||
+            !selectedPlaylistId ||
+            busy ||
+            nextError
+        ) return
+
+        const currentRequest = requestId.current
+
+        setBusy(true)
+        setError(null)
+        setSaveMessage(null)
+
+        try {
+            await addTrackToPlaylist(
+                selectedPlaylistId,
+                { track_id: track.track_id },
+                accessToken
+            )
+
+            if (currentRequest !== requestId.current) return
+
+            setSaveMessage('Трек добавлен в плейлист.')
+        } catch (err) {
+            if (currentRequest !== requestId.current) return
+
+            if (
+                err instanceof ApiClientError &&
+                err.status === 409 &&
+                err.code === 'TRACK_ALREADY_IN_PLAYLIST'
+            ) {
+                setError('Этот трек уже есть в выбранном плейлисте.')
+            } else {
+                setError(
+                    'Не удалось добавить трек в плейлист. Попробуйте ещё раз.'
+                )
+            }
+        } finally {
+            if (currentRequest === requestId.current) {
+                setBusy(false)
+            }
         }
     }
 
@@ -249,14 +358,85 @@ export default function SoundBlind({
                         <button
                             type="button"
                             className="sound-blind-action sound-blind-action--right"
-                            title={revealed ? 'Добавить в свой альбом' : 'Нравится'}
+                            title={revealed ? 'Добавить в избранное' : 'Раскрыть трек'}
                             aria-label={revealed ? 'Добавить в избранное' : 'Раскрыть трек'}
-                            disabled={busy}
+                            disabled={busy || nextError !== null}
                             onClick={revealed ? saveFavorite : revealTrack}
                         >
                             {revealed ? '♥' : '›'}
                         </button>
                     </div>
+
+                    {revealed && trackDetails && !nextError && (
+                        <div className="sound-blind-playlist">
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={loadPlaylists}
+                            >
+                                Добавить в плейлист
+                            </button>
+
+                            {playlists !== null && (
+                                <>
+                                    {playlists.length === 0 ? (
+                                        <p>У вас пока нет плейлистов.</p>
+                                    ) : (
+                                        <>
+                                            <select
+                                                aria-label="Выберите плейлист"
+                                                value={selectedPlaylistId}
+                                                disabled={busy}
+                                                onChange={(event) =>
+                                                    setSelectedPlaylistId(
+                                                        event.target.value
+                                                    )
+                                                }
+                                            >
+                                                <option value="">
+                                                    Выберите плейлист
+                                                </option>
+
+                                                {playlists.map((playlist) => (
+                                                    <option
+                                                        key={playlist.id}
+                                                        value={playlist.id}
+                                                    >
+                                                        {playlist.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+
+                                            <button
+                                                type="button"
+                                                disabled={busy || !selectedPlaylistId}
+                                                onClick={saveToPlaylist}
+                                            >
+                                                Сохранить
+                                            </button>
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    )}
+
+                    {revealed && trackDetails && (
+                        <button
+                            type="button"
+                            className="sound-blind-next"
+                            disabled={busy || nextError !== null}
+                            onClick={skipTrack}
+                        >
+                            Следующий трек
+                        </button>
+                    )}
+
+                    {saveMessage && (
+                        <p className="sound-blind-success" role="status">
+                            {saveMessage}
+                        </p>
+                    )}
 
                     {busy && <p>Подождите...</p>}
                 </>
