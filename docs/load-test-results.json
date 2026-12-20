@@ -1,0 +1,356 @@
+[
+  {
+    "timestamp_utc": "2026-12-20T11:55:09.985830+00:00",
+    "parameters": {
+      "base_url": "http://127.0.0.1:18080",
+      "workers": 1,
+      "iterations_per_worker": 20,
+      "timeout_seconds": 10,
+      "catalog_total": 100,
+      "track_id": "load-00000",
+      "audio_bytes": 1048576,
+      "range_bytes": 262144,
+      "warmup_requests": 6,
+      "p95_limit_ms": 1000
+    },
+    "duration_seconds": 0.734,
+    "requests_per_second": 163.51,
+    "total": {
+      "requests": 120,
+      "errors": 0,
+      "status_counts": {
+        "200": 100,
+        "206": 20
+      },
+      "error_counts": {},
+      "mean_ms": 6.06,
+      "p50_ms": 4.7,
+      "p95_ms": 13.38,
+      "p99_ms": 18.54,
+      "max_ms": 18.77,
+      "response_bytes": 26576120
+    },
+    "endpoints": {
+      "catalog": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "200": 20
+        },
+        "error_counts": {},
+        "mean_ms": 3.43,
+        "p50_ms": 3.37,
+        "p95_ms": 4.45,
+        "p99_ms": 5.61,
+        "max_ms": 5.61,
+        "response_bytes": 116500
+      },
+      "popular": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "200": 20
+        },
+        "error_counts": {},
+        "mean_ms": 4.62,
+        "p50_ms": 4.63,
+        "p95_ms": 6.02,
+        "p99_ms": 6.33,
+        "max_ms": 6.33,
+        "response_bytes": 124900
+      },
+      "similar": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "200": 20
+        },
+        "error_counts": {},
+        "mean_ms": 4.82,
+        "p50_ms": 4.43,
+        "p95_ms": 6.61,
+        "p99_ms": 7.02,
+        "max_ms": 7.02,
+        "response_bytes": 118480
+      },
+      "sound_blind": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "200": 20
+        },
+        "error_counts": {},
+        "mean_ms": 12.67,
+        "p50_ms": 11.58,
+        "p95_ms": 18.54,
+        "p99_ms": 18.77,
+        "max_ms": 18.77,
+        "response_bytes": 1840
+      },
+      "audio_range": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "206": 20
+        },
+        "error_counts": {},
+        "mean_ms": 3.93,
+        "p50_ms": 3.93,
+        "p95_ms": 5.05,
+        "p99_ms": 5.55,
+        "max_ms": 5.55,
+        "response_bytes": 5242880
+      },
+      "audio_full": {
+        "requests": 20,
+        "errors": 0,
+        "status_counts": {
+          "200": 20
+        },
+        "error_counts": {},
+        "mean_ms": 6.89,
+        "p50_ms": 6.43,
+        "p95_ms": 9.06,
+        "p99_ms": 13.38,
+        "max_ms": 13.38,
+        "response_bytes": 20971520
+      }
+    }
+  },
+  {
+    "timestamp_utc": "2026-12-20T11:55:16.722922+00:00",
+    "parameters": {
+      "base_url": "http://127.0.0.1:18080",
+      "workers": 10,
+      "iterations_per_worker": 20,
+      "timeout_seconds": 10,
+      "catalog_total": 100,
+      "track_id": "load-00000",
+      "audio_bytes": 1048576,
+      "range_bytes": 262144,
+      "warmup_requests": 6,
+      "p95_limit_ms": 1000
+    },
+    "duration_seconds": 6.457,
+    "requests_per_second": 185.84,
+    "total": {
+      "requests": 1200,
+      "errors": 0,
+      "status_counts": {
+        "200": 1000,
+        "206": 200
+      },
+      "error_counts": {},
+      "mean_ms": 53.38,
+      "p50_ms": 26.46,
+      "p95_ms": 169.21,
+      "p99_ms": 191.91,
+      "max_ms": 230.01,
+      "response_bytes": 265761200
+    },
+    "endpoints": {
+      "catalog": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 18.91,
+        "p50_ms": 18.51,
+        "p95_ms": 27.64,
+        "p99_ms": 33.17,
+        "max_ms": 35.11,
+        "response_bytes": 1165000
+      },
+      "popular": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 19.12,
+        "p50_ms": 18.16,
+        "p95_ms": 27.53,
+        "p99_ms": 33.91,
+        "max_ms": 63.9,
+        "response_bytes": 1249000
+      },
+      "similar": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 20.87,
+        "p50_ms": 20.4,
+        "p95_ms": 28.49,
+        "p99_ms": 36.4,
+        "max_ms": 51.31,
+        "response_bytes": 1184800
+      },
+      "sound_blind": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 155.57,
+        "p50_ms": 157.43,
+        "p95_ms": 194.08,
+        "p99_ms": 211.56,
+        "max_ms": 230.01,
+        "response_bytes": 18400
+      },
+      "audio_range": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "206": 200
+        },
+        "error_counts": {},
+        "mean_ms": 31.29,
+        "p50_ms": 31.57,
+        "p95_ms": 42.5,
+        "p99_ms": 45.71,
+        "max_ms": 56.24,
+        "response_bytes": 52428800
+      },
+      "audio_full": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 74.54,
+        "p50_ms": 73.13,
+        "p95_ms": 97.27,
+        "p99_ms": 124.57,
+        "max_ms": 136.67,
+        "response_bytes": 209715200
+      }
+    }
+  },
+  {
+    "timestamp_utc": "2026-12-20T11:55:23.555653+00:00",
+    "parameters": {
+      "base_url": "http://127.0.0.1:18080",
+      "workers": 20,
+      "iterations_per_worker": 10,
+      "timeout_seconds": 10,
+      "catalog_total": 100,
+      "track_id": "load-00000",
+      "audio_bytes": 1048576,
+      "range_bytes": 262144,
+      "warmup_requests": 6,
+      "p95_limit_ms": 1000
+    },
+    "duration_seconds": 6.565,
+    "requests_per_second": 182.8,
+    "total": {
+      "requests": 1200,
+      "errors": 0,
+      "status_counts": {
+        "200": 1000,
+        "206": 200
+      },
+      "error_counts": {},
+      "mean_ms": 107.88,
+      "p50_ms": 74.24,
+      "p95_ms": 262.86,
+      "p99_ms": 292.26,
+      "max_ms": 355.2,
+      "response_bytes": 265761200
+    },
+    "endpoints": {
+      "catalog": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 54.97,
+        "p50_ms": 54.47,
+        "p95_ms": 83.3,
+        "p99_ms": 129.36,
+        "max_ms": 146.35,
+        "response_bytes": 1165000
+      },
+      "popular": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 51.61,
+        "p50_ms": 51.6,
+        "p95_ms": 77.44,
+        "p99_ms": 98.45,
+        "max_ms": 123.21,
+        "response_bytes": 1249000
+      },
+      "similar": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 55.62,
+        "p50_ms": 54.44,
+        "p95_ms": 81.53,
+        "p99_ms": 97.08,
+        "max_ms": 128.89,
+        "response_bytes": 1184800
+      },
+      "sound_blind": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 238.19,
+        "p50_ms": 242.27,
+        "p95_ms": 294.6,
+        "p99_ms": 320,
+        "max_ms": 355.2,
+        "response_bytes": 18400
+      },
+      "audio_range": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "206": 200
+        },
+        "error_counts": {},
+        "mean_ms": 85.17,
+        "p50_ms": 84.06,
+        "p95_ms": 122.31,
+        "p99_ms": 144.1,
+        "max_ms": 159.86,
+        "response_bytes": 52428800
+      },
+      "audio_full": {
+        "requests": 200,
+        "errors": 0,
+        "status_counts": {
+          "200": 200
+        },
+        "error_counts": {},
+        "mean_ms": 161.7,
+        "p50_ms": 161.37,
+        "p95_ms": 195,
+        "p99_ms": 218.58,
+        "max_ms": 236.82,
+        "response_bytes": 209715200
+      }
+    }
+  }
+]
