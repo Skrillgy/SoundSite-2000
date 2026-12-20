@@ -12,10 +12,16 @@ from sqlalchemy import func, or_, select, case
 from app.api.deps import DbSession, get_audio_user
 from app.core.config import get_settings
 from app.core.errors import ApiError
+from app.models.listening import Playback
 from app.models.track import Track
-from app.schemas.track import TrackListResponse, TrackResponse, CatalogErrorResponse, SimilarTrackItem, SimilarTracksResponse
+from app.schemas.track import (
+    CatalogErrorResponse, PopularTrackItem, PopularTracksResponse,
+    SimilarTrackItem, SimilarTracksResponse, TrackListResponse, TrackResponse,
+)
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
+recommendations_router = APIRouter(prefix="/recommendations", tags=["recommendations"])
+
 TrackId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
 
 
@@ -54,6 +60,45 @@ def list_tracks(
         limit=limit,
         offset=offset,
     )
+
+
+@recommendations_router.get(
+    "/popular",
+    response_model=PopularTracksResponse,
+    responses={
+        400: {"model": CatalogErrorResponse, "description": "Некорректные параметры запроса"},
+        500: {"model": CatalogErrorResponse, "description": "Внутренняя ошибка сервера"},
+    },
+)
+def get_popular_tracks(
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PopularTracksResponse:
+    completed = (
+        select(Playback.track_id, func.count().label("completed_count"))
+        .where(Playback.is_completed.is_(True))
+        .group_by(Playback.track_id)
+        .subquery()
+    )
+    total = db.scalar(select(func.count()).select_from(completed))
+    items = []
+    if offset < total:
+        track_order = Track.id
+        if db.get_bind().dialect.name == "postgresql":
+            track_order = Track.id.collate("C")
+        rows = db.execute(
+            select(Track, completed.c.completed_count)
+            .join(completed, completed.c.track_id == Track.id)
+            .order_by(completed.c.completed_count.desc(), track_order.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        items = [
+            PopularTrackItem(track=TrackResponse.model_validate(track), score=count)
+            for track, count in rows
+        ]
+    return PopularTracksResponse(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get(

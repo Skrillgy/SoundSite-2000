@@ -37,6 +37,19 @@ class SimilarTracksResponse(BaseModel):
     limit: int
     offset: int
 
+
+class PopularTrackItem(BaseModel):
+    track: TrackResponse
+    score: int
+
+
+class PopularTracksResponse(BaseModel):
+    items: list[PopularTrackItem]
+    total: int
+    limit: int
+    offset: int
+
+
 class CatalogError(BaseModel):
     code: str
     message: str

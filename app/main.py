@@ -12,6 +12,7 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(sound_blind.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(tracks.router, prefix="/api/v1")
+app.include_router(tracks.recommendations_router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(playlists.router, prefix="/api/v1")
 app.include_router(favorites.router, prefix="/api/v1")
@@ -23,7 +24,7 @@ default_openapi = app.openapi
 
 def catalog_openapi():
     schema = default_openapi()
-    for path in ("/api/v1/tracks", "/api/v1/tracks/{track_id}", "/api/v1/tracks/{track_id}/audio", "/api/v1/tracks/{track_id}/similar"):
+    for path in ("/api/v1/tracks", "/api/v1/recommendations/popular", "/api/v1/tracks/{track_id}", "/api/v1/tracks/{track_id}/audio", "/api/v1/tracks/{track_id}/similar"):
         schema["paths"][path]["get"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/tracks/{track_id}/audio"]["head"]["responses"].pop("422", None)
     schema["paths"]["/api/v1/playlists"]["post"]["responses"].pop("422", None)
