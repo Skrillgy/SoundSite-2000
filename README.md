@@ -237,3 +237,43 @@ npm run dev -- --host 127.0.0.1
 Зарегистрируйте пользователя, проверьте сообщение при неверном пароле,
 затем войдите с правильным паролем и откройте профиль. Пользователи и
 токены хранятся в памяти и сбрасываются при перезапуске Mock API.
+
+## Запуск тестов в Docker (Development)
+
+Для разработки и автоматического тестирования предусмотрен отдельный development-образ, включающий dev-зависимости и все файлы тестов.
+
+Запуск development-окружения:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+```
+
+Запуск полного набора тестов:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml exec api pytest
+```
+
+Запуск отдельного файла тестов:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml exec api pytest tests/test_popular_tracks.py -v
+```
+
+Остановка development-окружения:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml down
+```
+
+Development использует отдельный Compose-проект `soundsite-2000-dev` с независимыми контейнерами, сетью и томом PostgreSQL.
+
+Production и development используют одинаковые порты по умолчанию, поэтому перед переключением между режимами необходимо остановить текущее окружение.
+
+Обычный запуск production-окружения остаётся без изменений:
+
+```bash
+docker compose up -d --build
+```
+
+Production-образ не содержит тестовых зависимостей и файлов тестов.
