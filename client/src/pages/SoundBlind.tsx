@@ -11,6 +11,7 @@ type SoundBlindProps = {
     onStartTrack: (track: Track) => void
     onRevealTrack: (track: Track) => void
     onStopTrack: () => void
+    onExit: () => void
 }
 
 export default function SoundBlind({
@@ -18,6 +19,7 @@ export default function SoundBlind({
     onStartTrack,
     onRevealTrack,
     onStopTrack,
+    onExit,
 }: SoundBlindProps) {
     const [track, setTrack] = useState<SoundBlindTrack | null>(null)
     const [trackDetails, setTrackDetails] = useState<Track | null>(null)
@@ -105,12 +107,14 @@ export default function SoundBlind({
 
     async function revealTrack() {
         if (!track || busy || revealed) return
+        const currentRequest = requestId.current
 
         setBusy(true)
         setError(null)
 
         try {
             const details = await getTrackById(track.track_id)
+            if (currentRequest !== requestId.current) return
 
             if (details.id !== track.track_id) {
                 throw new Error('Получены данные другого трека')
@@ -120,9 +124,11 @@ export default function SoundBlind({
             setRevealed(true)
             onRevealTrack(details)
         } catch {
-            setError('Не удалось раскрыть информацию о треке. Попробуйте еще раз.')
+            if (currentRequest === requestId.current) {
+                setError('Не удалось раскрыть информацию о треке. Попробуйте еще раз.')
+            }
         } finally {
-            setBusy(false)
+            if (currentRequest === requestId.current) setBusy(false)
         }
     }
 
@@ -134,23 +140,30 @@ export default function SoundBlind({
 
     async function saveFavorite() {
         if (!track || !revealed || busy) return
+        const currentRequest = requestId.current
 
         setBusy(true)
         setError(null)
 
         try {
             await addFavorite(track.track_id, accessToken)
+            if (currentRequest !== requestId.current) return
             await loadNext(track.track_id)
         } catch {
-            setError('Не удалось добавить трек в избранное. Попробуйте еще раз.')
+            if (currentRequest === requestId.current) {
+                setError('Не удалось добавить трек в избранное. Попробуйте еще раз.')
+            }
         } finally {
-            setBusy(false)
+            if (currentRequest === requestId.current) setBusy(false)
         }
     }
 
     return (
         <main className="sound-blind-page">
             <h1>Sound Blind</h1>
+            <button type="button" onClick={onExit}>
+                Выйти из Sound Blind
+            </button>
 
             <p>
                 Открывай новую музыку вслепую. Слушай, раскрывай

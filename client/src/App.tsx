@@ -61,9 +61,13 @@ function App() {
   const [soundBlindActive, setSoundBlindActive] = useState(false)
   const [soundBlindStopRequest, setSoundBlindStopRequest] = useState(0)
   const [soundBlindWaiting, setSoundBlindWaiting] = useState(false)
+  const [soundBlindRevealed, setSoundBlindRevealed] = useState(false)
+  const [playbackSelection, setPlaybackSelection] = useState(0)
 
   function handlePlayTrack(track: Track, queue: Track[]) {
     setSoundBlindActive(false)
+    setSoundBlindWaiting(false)
+    setPlaybackSelection((selection) => selection + 1)
     setPlaybackQueue(queue)
     setCurrentTrack(track)
     setAutoPlayRequest((request) => request + 1)
@@ -72,6 +76,8 @@ function App() {
   function handleSoundBlindTrack(track: Track) {
     setSoundBlindActive(true)
     setSoundBlindWaiting(false)
+    setSoundBlindRevealed(false)
+    setPlaybackSelection((selection) => selection + 1)
     setPlaybackQueue([])
     setCurrentTrack(track)
   }
@@ -82,9 +88,17 @@ function App() {
   }
 
   function handleSoundBlindReveal(track: Track) {
+    setSoundBlindRevealed(true)
     setCurrentTrack((current) =>
       current?.id === track.id ? track : current,
     )
+  }
+
+  function handleSoundBlindExit() {
+    if (soundBlindActive) handleSoundBlindStop()
+    setSoundBlindActive(false)
+    setSoundBlindRevealed(false)
+    navigate('/')
   }
 
   function handleGlobalTrackChange(track: Track) {
@@ -407,6 +421,7 @@ function App() {
                 onStartTrack={handleSoundBlindTrack}
                 onRevealTrack={handleSoundBlindReveal}
                 onStopTrack={handleSoundBlindStop}
+                onExit={handleSoundBlindExit}
               />
             </div>
           )}
@@ -416,7 +431,7 @@ function App() {
         <div
             className="global-audio-player"
             style={
-              soundBlindActive && soundBlindWaiting
+              soundBlindWaiting
                   ? { display: 'none' }
                   : undefined
             }
@@ -424,12 +439,14 @@ function App() {
           <AudioPlayer
             key={currentUser?.email ?? 'guest'}
             track={currentTrack}
-            blindMode={soundBlindActive}
+            blindMode={soundBlindActive && !soundBlindRevealed}
             stopRequest={soundBlindStopRequest}
+            selectionId={playbackSelection}
+            suspended={soundBlindWaiting}
             queue={playbackQueue}
             accessToken={currentUser?.accessToken}
             onTrackChange={handleGlobalTrackChange}
-            autoPlayRequest={soundBlindActive ? null : autoPlayRequest}
+            autoPlayRequest={soundBlindActive || soundBlindWaiting ? null : autoPlayRequest}
             onSessionExpired={
               currentUser
                 ? () => window.dispatchEvent(
