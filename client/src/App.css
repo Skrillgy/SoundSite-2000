@@ -1072,3 +1072,93 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Sound Blind: сохранение в плейлист */
+
+.sound-blind-playlist {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 560px;
+    margin: 16px auto;
+}
+
+.sound-blind-playlist button,
+.sound-blind-playlist select {
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid currentColor;
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.sound-blind-playlist button {
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.sound-blind-playlist button:hover:not(:disabled) {
+    opacity: 0.75;
+}
+
+.sound-blind-playlist button:disabled,
+.sound-blind-playlist select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sound-blind-playlist select {
+    max-width: 100%;
+}
+
+.sound-blind-playlist select option {
+    background-color: #ffffff;
+    color: #242424;
+}
+
+.sound-blind-success {
+    color: #27864a;
+    text-align: center;
+    font-weight: 500;
+    margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+    .sound-blind-playlist {
+        flex-direction: column;
+    }
+
+    .sound-blind-playlist button,
+    .sound-blind-playlist select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+}
+
+.sound-blind-next {
+    display: block;
+    margin: 12px auto;
+    min-height: 42px;
+    padding: 10px 24px;
+    border: 1px solid currentColor;
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.sound-blind-next:hover:not(:disabled) {
+    opacity: 0.75;
+}
+
+.sound-blind-next:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
