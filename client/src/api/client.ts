@@ -6,6 +6,7 @@ type ApiRequestOptions = {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     body?: unknown
     token?: string
+    notifyUnauthorized?: boolean
 }
 
 export class ApiClientError extends Error {
@@ -56,8 +57,12 @@ export async function apiRequest<T>(
     }
 
     if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login') {
-        window.dispatchEvent(new Event('soundsite:unauthorized'))
+    if (
+        response.status === 401 &&
+        path !== '/auth/login' &&
+        options.notifyUnauthorized !== false
+    ) {
+         window.dispatchEvent(new Event('soundsite:unauthorized'))
     }
 
     let errorData: ApiError | undefined

@@ -26,13 +26,31 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return verified and password_hash is not None
 
 
-def create_access_token(user_id: UUID, ttl_seconds: int | None = None) -> str:
+def create_access_token(
+    user_id: UUID,
+    ttl_seconds: int | None = None,
+    *,
+    now: datetime | None = None
+) -> str:
     settings = get_settings()
+
     if ttl_seconds is None:
         ttl_seconds = settings.access_token_ttl_seconds
-    now = datetime.now(UTC)
-    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(seconds=ttl_seconds)}
-    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+    if now is None:
+        now = datetime.now(UTC)
+
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": now + timedelta(seconds=ttl_seconds)
+    }
+
+    return jwt.encode(
+        payload,
+        settings.jwt_secret,
+        algorithm=ALGORITHM
+    )
 
 
 def decode_access_token(token: str) -> UUID | None:
