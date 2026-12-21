@@ -40,6 +40,7 @@ def catalog_openapi():
     for method in ("put", "delete"):
         schema["paths"]["/api/v1/users/me/favorites/{track_id}"][method]["responses"].pop("422", None)
     schema["paths"]["/api/v1/listening-events"]["post"]["responses"].pop("422", None)
+    schema["paths"]["/api/v1/sound-blind/next"]["get"]["responses"].pop("422", None)
     return schema
 
 app.openapi = catalog_openapi
