@@ -11,6 +11,17 @@ type PlaybackSession = {
     listenedMs: number
     lastPositionMs: number
     lastProgressSentMs: number
+    isPlaying: boolean
+    isSeeking: boolean
+}
+
+function updatePlaybackPosition(session: PlaybackSession, positionMs: number) {
+    const position = Math.min(positionMs, session.durationMs)
+    const difference = position - session.lastPositionMs
+    if (session.isPlaying && !session.isSeeking && difference > 0) {
+        session.listenedMs += difference
+    }
+    session.lastPositionMs = position
 }
 
 type AudioPlayerProps = {
@@ -23,6 +34,8 @@ type AudioPlayerProps = {
     autoPlay?: boolean
     blindMode?: boolean
     stopRequest?: number
+    selectionId?: number
+    suspended?: boolean
 }
 
 function AudioPlayer({
@@ -35,6 +48,8 @@ function AudioPlayer({
     autoPlay = false,
     blindMode = false,
     stopRequest = 0,
+    selectionId = 0,
+    suspended = false,
 }: AudioPlayerProps) {
     const [audioError, setAudioError] = useState<string | null>(null)
 
@@ -43,6 +58,7 @@ function AudioPlayer({
     const playAfterTrackChange = useRef(false)
     const lastAutoPlayRequest = useRef<number | null>(null)
     const lastStopRequest = useRef(stopRequest)
+    const lastSelectionId = useRef(selectionId)
     const playbackRef = useRef<PlaybackSession | null>(null)
     const latestAccessTokenRef = useRef(accessToken)
     const eventQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -71,48 +87,6 @@ function AudioPlayer({
             audio?.pause()
         }
     }, [])
-
-    useEffect(() => {
-        audioErrorRequest.current?.abort()
-        audioErrorRequest.current = null
-
-        const audio = audioRef.current
-
-        if (!audio) return
-
-        const requestedByApp =
-            autoPlayRequest !== null &&
-            autoPlayRequest !== lastAutoPlayRequest.current
-
-        if (autoPlayRequest !== null) {
-            lastAutoPlayRequest.current = autoPlayRequest
-        }
-
-        if (!playAfterTrackChange.current && !requestedByApp) return
-
-        playAfterTrackChange.current = false
-
-        audio.load()
-
-        let cancelled = false
-
-        void audio.play().catch((error: unknown) => {
-            if (cancelled) return
-
-            if (
-                error instanceof DOMException &&
-                error.name === 'AbortError'
-            ) {
-                return
-            }
-
-            setAudioError('Не удалось начать воспроизведение трека')
-        })
-
-        return () => {
-            cancelled = true
-        }
-    }, [track.id, autoPlayRequest])
 
     const enqueueListeningEvent = useCallback((
         session: PlaybackSession,
@@ -154,13 +128,15 @@ function AudioPlayer({
     ) => {
         if (playbackRef.current !== session) return
 
+        if (audioRef.current?.seeking) session.isSeeking = true
+        updatePlaybackPosition(session, positionMs)
         const type =
             5 * session.listenedMs >= 4 * session.durationMs
                 ? 'completed'
                 : 'stop'
 
         playbackRef.current = null
-        enqueueListeningEvent(session, type, positionMs)
+        enqueueListeningEvent(session, type, session.lastPositionMs)
     }, [enqueueListeningEvent])
 
     useEffect(() => {
@@ -172,7 +148,7 @@ function AudioPlayer({
         const session = playbackRef.current
 
         if (session) {
-            const positionMs = audio
+            const positionMs = audio && session.trackId === track.id
                 ? Math.floor(audio.currentTime * 1000)
                 : session.lastPositionMs
 
@@ -185,15 +161,52 @@ function AudioPlayer({
         }
 
         playAfterTrackChange.current = false
-    }, [stopRequest, finishPlayback])
+    }, [stopRequest, track.id, finishPlayback])
 
     useEffect(() => {
         const session = playbackRef.current
+        const selectionChanged = lastSelectionId.current !== selectionId
+        lastSelectionId.current = selectionId
 
-        if (session && session.trackId !== track.id) {
+        if (session && (session.trackId !== track.id || selectionChanged)) {
             finishPlayback(session)
         }
-    }, [track.id, finishPlayback])
+        if (selectionChanged && audioRef.current) {
+            audioRef.current.pause()
+            audioRef.current.currentTime = 0
+        }
+    }, [track.id, selectionId, finishPlayback])
+
+    useEffect(() => {
+        audioErrorRequest.current?.abort()
+        audioErrorRequest.current = null
+
+        const audio = audioRef.current
+        if (!audio || suspended) return
+
+        const requestedByApp =
+            autoPlayRequest !== null &&
+            autoPlayRequest !== lastAutoPlayRequest.current
+
+        if (autoPlayRequest !== null) {
+            lastAutoPlayRequest.current = autoPlayRequest
+        }
+
+        if (!playAfterTrackChange.current && !requestedByApp) return
+        playAfterTrackChange.current = false
+        audio.load()
+
+        let cancelled = false
+        void audio.play().catch((error: unknown) => {
+            if (cancelled) return
+            if (error instanceof DOMException && error.name === 'AbortError') return
+            setAudioError('Не удалось начать воспроизведение трека')
+        })
+
+        return () => {
+            cancelled = true
+        }
+    }, [track.id, autoPlayRequest, suspended])
 
     useEffect(() => {
         latestAccessTokenRef.current = accessToken
@@ -205,13 +218,22 @@ function AudioPlayer({
 
     function handlePlay() {
         const audio = audioRef.current
-        if (!accessToken || !audio) return
 
-        const positionMs = Math.floor(audio.currentTime * 1000)
+        if (!audio) return
+
+        if (suspended) {
+            audio.pause()
+            return
+        }
+
+        if (!accessToken) return
+
+        const positionMs = Math.min(Math.floor(audio.currentTime * 1000), track.duration_ms)
         const previousSession = playbackRef.current
 
         if (previousSession?.trackId === track.id) {
             previousSession.lastPositionMs = positionMs
+            previousSession.isPlaying = true
             return
         }
 
@@ -227,6 +249,8 @@ function AudioPlayer({
             listenedMs: 0,
             lastPositionMs: positionMs,
             lastProgressSentMs: 0,
+            isPlaying: true,
+            isSeeking: false,
         }
 
         playbackRef.current = session
@@ -238,19 +262,33 @@ function AudioPlayer({
         const session = playbackRef.current
         if (!audio || !session || session.trackId !== track.id) return
 
-        const positionMs = Math.floor(audio.currentTime * 1000)
-        const difference = positionMs - session.lastPositionMs
-
-        if (difference > 0 && difference <= 5000) {
-            session.listenedMs += difference
+        const positionMs = Math.min(Math.floor(audio.currentTime * 1000), session.durationMs)
+        if (audio.seeking) {
+            session.lastPositionMs = positionMs
+        } else {
+            updatePlaybackPosition(session, positionMs)
         }
-
-        session.lastPositionMs = positionMs
 
         if (session.listenedMs - session.lastProgressSentMs < 10000) return
 
         session.lastProgressSentMs = session.listenedMs
         enqueueListeningEvent(session, 'progress', positionMs)
+    }
+
+    function handlePause() {
+        handleTimeUpdate()
+        const session = playbackRef.current
+        if (session) {
+            session.isPlaying = false
+        }
+    }
+
+    function handleSeek(isSeeking: boolean) {
+        const session = playbackRef.current
+        const audio = audioRef.current
+        if (!session || !audio) return
+        session.isSeeking = isSeeking
+        session.lastPositionMs = Math.min(Math.floor(audio.currentTime * 1000), session.durationMs)
     }
 
     function selectTrack(index: number) {
@@ -272,6 +310,7 @@ function AudioPlayer({
     }
 
     function handleEnded() {
+        handleTimeUpdate()
         const session = playbackRef.current
         const audio = audioRef.current
 
@@ -340,6 +379,10 @@ function AudioPlayer({
                                 : `Воспроизведение: ${track.title}`
                         }
                         onPlaying={handlePlay}
+                        onPause={handlePause}
+                        onWaiting={handlePause}
+                        onSeeking={() => handleSeek(true)}
+                        onSeeked={() => handleSeek(false)}
                         onError={() =>
                             void handleAudioError(track.audio_url)
                         }
