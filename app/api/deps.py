@@ -10,9 +10,11 @@ from app.db.session import get_db
 from app.models.user import User
 
 ACCESS_TOKEN_COOKIE = "SoundSite2000_audio"
+REFRESH_TOKEN_COOKIE = "SoundSite2000_refresh"
 
 bearer_scheme = HTTPBearer(auto_error=False)
 audio_cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
+refresh_cookie_scheme = APIKeyCookie(name=REFRESH_TOKEN_COOKIE, scheme_name="RefreshCookie", auto_error=False)
 
 DbSession: TypeAlias = Annotated[Session, Depends(get_db)]
 
