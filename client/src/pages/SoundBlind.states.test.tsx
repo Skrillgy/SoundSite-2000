@@ -19,8 +19,17 @@ beforeEach(() => {
 
 function openPage() {
     const start = vi.fn()
-    render(<SoundBlind accessToken="token" onStartTrack={start}
-        onStopTrack={vi.fn()} onRevealTrack={vi.fn()} onExit={vi.fn()} />)
+
+    render(
+        <SoundBlind
+            accessToken="token"
+            onStartTrack={start}
+            onStopTrack={vi.fn()}
+            onRevealTrack={vi.fn()}
+            onExit={vi.fn()}
+        />
+    )
+
     return start
 }
 

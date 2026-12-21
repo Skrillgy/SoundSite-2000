@@ -148,7 +148,6 @@ export default function SoundBlind({
 
     async function saveFavorite() {
         if (!track || !revealed || busy || nextError) return
-
         const currentRequest = requestId.current
 
         setBusy(true)

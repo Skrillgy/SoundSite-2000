@@ -11,7 +11,8 @@ import {
 } from 'vitest'
 import type { Track } from './types/Track'
 import type { TokenResponse } from './types/Auth'
-import { refreshSession } from './api/auth'
+import { refreshSession, getSessionUser } from './api/auth'
+import { ApiClientError } from './api/client'
 import App from './App'
 
 const fixtures = vi.hoisted(() => {
@@ -44,6 +45,7 @@ const fixtures = vi.hoisted(() => {
 vi.mock('./api/auth', () => ({
     logout: vi.fn().mockResolvedValue(undefined),
     refreshSession: vi.fn(),
+    getSessionUser: vi.fn(),
 }))
 
 vi.mock('./api/health', () => ({
@@ -130,13 +132,22 @@ let isAudioPaused = true
 
 beforeEach(() => {
     vi.restoreAllMocks()
-    vi.mocked(refreshSession).mockReset()
+    vi.mocked(refreshSession)
+        .mockReset()
+        .mockRejectedValue(
+            new ApiClientError(
+                401,
+                'UNAUTHORIZED',
+                'Требуется авторизация'
+            )
+        )
+    vi.mocked(getSessionUser).mockReset()
     playCalls = 0
     pauseCalls = 0
     isAudioPaused = true
 
     vi.spyOn(HTMLMediaElement.prototype, 'load')
-        .mockImplementation(() => {})
+        .mockImplementation(() => { })
 
     vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get')
         .mockImplementation(() => isAudioPaused)
@@ -155,21 +166,27 @@ beforeEach(() => {
         })
 })
 
-function renderApp(initialEntry = '/') {
-    return render(
+async function renderApp(initialEntry = '/') {
+    const result = render(
         <StrictMode>
             <MemoryRouter initialEntries={[initialEntry]}>
                 <App />
             </MemoryRouter>
         </StrictMode>,
     )
+
+    await act(async () => {
+        await Promise.resolve()
+    })
+
+    return result
 }
 
 describe('Глобальный аудиоплеер', () => {
     it('сохраняет экземпляр плеера и позицию при навигации', async () => {
         const user = userEvent.setup()
 
-        renderApp()
+        await renderApp()
 
         await user.click(
             screen.getByRole('link', {
@@ -246,7 +263,7 @@ describe('Глобальный аудиоплеер', () => {
     it('сохраняет паузу при переходах между страницами', async () => {
         const user = userEvent.setup()
 
-        renderApp()
+        await renderApp()
 
         await user.click(
             screen.getByRole('link', {
@@ -299,14 +316,16 @@ describe('Глобальный аудиоплеер', () => {
     it('продлевает сессию без перезапуска и потери позиции воспроизведения', async () => {
         vi.useFakeTimers()
 
-        vi.mocked(refreshSession).mockResolvedValue({
-            access_token: 'new-token',
-            token_type: 'Bearer',
-            expires_in: 100,
-        })
-
         try {
-            renderApp('/login')
+            await renderApp('/login')
+
+            vi.mocked(refreshSession)
+                .mockClear()
+                .mockResolvedValue({
+                    access_token: 'new-token',
+                    token_type: 'Bearer',
+                    expires_in: 100,
+                })
 
             fireEvent.click(
                 screen.getByRole('button', { name: 'Тестовый вход' }),
@@ -334,7 +353,7 @@ describe('Глобальный аудиоплеер', () => {
             const pausesBeforeRefresh = pauseCalls
 
             await act(async () => {
-                await vi.advanceTimersByTimeAsync(79_999)
+                await vi.advanceTimersByTimeAsync(39_999)
             })
             expect(refreshSession).not.toHaveBeenCalled()
 
@@ -343,7 +362,7 @@ describe('Глобальный аудиоплеер', () => {
             })
 
             expect(refreshSession).toHaveBeenCalledTimes(1)
-            expect(refreshSession).toHaveBeenCalledWith('old-token')
+            expect(refreshSession).toHaveBeenCalledWith()
             expect(
                 screen.getByLabelText('Воспроизведение: Тестовый трек'),
             ).toBe(audio)
@@ -357,20 +376,26 @@ describe('Глобальный аудиоплеер', () => {
     })
     it('повторяет refresh до истечения токена, если осталось меньше секунды', async () => {
         vi.useFakeTimers()
-        vi.mocked(refreshSession)
-            .mockImplementationOnce(
-                () => new Promise((_, reject) => {
-                    setTimeout(() => reject(new Error('Network error')), 19_500)
-                }),
-            )
-            .mockResolvedValueOnce({
-                access_token: 'new-token',
-                token_type: 'Bearer',
-                expires_in: 100,
-            })
 
         try {
-            renderApp('/login')
+            await renderApp('/login')
+
+            vi.mocked(refreshSession)
+                .mockClear()
+                .mockImplementationOnce(
+                    () => new Promise((_, reject) => {
+                        setTimeout(
+                            () => reject(new Error('Network error')),
+                            59_500,
+                        )
+                    }),
+                )
+                .mockResolvedValueOnce({
+                    access_token: 'new-token',
+                    token_type: 'Bearer',
+                    expires_in: 100,
+                })
+
             fireEvent.click(
                 screen.getByRole('button', { name: 'Тестовый вход' }),
             )
@@ -378,13 +403,89 @@ describe('Глобальный аудиоплеер', () => {
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(99_500)
             })
+
             expect(refreshSession).toHaveBeenCalledTimes(1)
 
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(250)
             })
+
             expect(refreshSession).toHaveBeenCalledTimes(2)
-            expect(refreshSession).toHaveBeenLastCalledWith('old-token')
+            expect(refreshSession).toHaveBeenLastCalledWith()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+})
+
+describe('Восстановление авторизации', () => {
+    it('восстанавливает пользователя после загрузки страницы', async () => {
+        vi.mocked(refreshSession).mockResolvedValue({
+            access_token: 'restored-token',
+            token_type: 'Bearer',
+            expires_in: 3600,
+        })
+
+        vi.mocked(getSessionUser).mockResolvedValue({
+            id: 'user-id',
+            email: 'user@example.com',
+        })
+
+        await renderApp()
+
+        expect(getSessionUser).toHaveBeenCalledWith(
+            'restored-token',
+        )
+
+        expect(
+            screen.getByText('user@example.com'),
+        ).toBeTruthy()
+
+        expect(
+            screen.getByRole('button', { name: 'Выйти' }),
+        ).toBeTruthy()
+    })
+
+    it('оставляет пользователя гостем при отсутствии сессии', async () => {
+        await renderApp('/profile')
+
+        expect(
+            screen.getByRole('button', {
+                name: 'Тестовый вход',
+            }),
+        ).toBeTruthy()
+
+        expect(
+            screen.queryByText(
+                'Сессия истекла. Пожалуйста, войдите снова.',
+            ),
+        ).toBeNull()
+    })
+
+    it('не планирует refresh при оставшемся сроке не более 60 секунд', async () => {
+        vi.useFakeTimers()
+
+        try {
+            vi.mocked(refreshSession).mockResolvedValue({
+                access_token: 'last-token',
+                token_type: 'Bearer',
+                expires_in: 60,
+            })
+
+            vi.mocked(getSessionUser).mockResolvedValue({
+                id: 'user-id',
+                email: 'user@example.com',
+            })
+
+            await renderApp()
+
+            vi.mocked(refreshSession).mockClear()
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(60_000)
+            })
+
+            expect(refreshSession).not.toHaveBeenCalled()
         } finally {
             vi.useRealTimers()
         }

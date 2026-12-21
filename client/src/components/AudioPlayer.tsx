@@ -100,9 +100,11 @@ function AudioPlayer({
                 if (type !== 'start' && session.nextSequence === 0) return
 
                 event.sequence = session.nextSequence
+
                 const token = finalAccessToken
                     ?? latestAccessTokenRef.current
                     ?? lastKnownAccessTokenRef.current
+
                 if (!token) return
 
                 await sendListeningEvent(event, token)
@@ -125,12 +127,14 @@ function AudioPlayer({
 
         if (audioRef.current?.seeking) session.isSeeking = true
         updatePlaybackPosition(session, positionMs)
+
         const type =
             5 * session.listenedMs >= 4 * session.durationMs
                 ? 'completed'
                 : 'stop'
 
         playbackRef.current = null
+
         enqueueListeningEvent(
             session,
             type,
@@ -150,6 +154,7 @@ function AudioPlayer({
                 const positionMs = audio
                     ? Math.floor(audio.currentTime * 1000)
                     : session.lastPositionMs
+
                 finishPlayback(session, positionMs, true)
             }
 
@@ -231,7 +236,10 @@ function AudioPlayer({
 
     useEffect(() => {
         latestAccessTokenRef.current = accessToken
-        if (accessToken) lastKnownAccessTokenRef.current = accessToken
+
+        if (accessToken) {
+            lastKnownAccessTokenRef.current = accessToken
+        }
 
         return () => {
             latestAccessTokenRef.current = undefined
@@ -240,7 +248,15 @@ function AudioPlayer({
 
     function handlePlay() {
         const audio = audioRef.current
-        if (!accessToken || !audio || suspended) return
+
+        if (!audio) return
+
+        if (suspended) {
+            audio.pause()
+            return
+        }
+
+        if (!accessToken) return
 
         const positionMs = Math.min(Math.floor(audio.currentTime * 1000), track.duration_ms)
         const previousSession = playbackRef.current

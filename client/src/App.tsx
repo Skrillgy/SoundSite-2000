@@ -1,4 +1,4 @@
-import { logout, refreshSession } from './api/auth'
+import { logout, refreshSession, getSessionUser } from './api/auth'
 import './App.css'
 import {
   NavLink,
@@ -52,6 +52,7 @@ function App() {
   }
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+  const [isRestoringSession, setIsRestoringSession] = useState(true)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
 
@@ -134,6 +135,48 @@ function App() {
   }, [])
 
   useEffect(() => {
+    let active = true
+
+    async function restoreSession() {
+      try {
+        const token = await refreshSession()
+
+        if (!active) return
+
+        const expiresAt = Date.now() + token.expires_in * 1000
+
+        const user = await getSessionUser(token.access_token)
+
+        if (!active) return
+
+        setCurrentUser({
+          email: user.email,
+          accessToken: token.access_token,
+          expiresAt
+        })
+
+        setAuthMessage(null)
+      } catch (error) {
+        if (!active) return
+
+        if (!(error instanceof ApiClientError && error.status === 401)) {
+          setAuthMessage('Не удалось восстановить сессию.')
+        }
+      } finally {
+        if (active) {
+          setIsRestoringSession(false)
+        }
+      }
+    }
+
+    void restoreSession()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     async function handleUnauthorized() {
       setCurrentUser(null)
       setSoundBlindActive(false)
@@ -157,6 +200,7 @@ function App() {
 
   useEffect(() => {
     if (!currentUser) return
+
     const session = currentUser
 
     let active = true
@@ -164,43 +208,61 @@ function App() {
 
     async function renewSession() {
       try {
-        const token = await refreshSession(session.accessToken)
+        const token = await refreshSession()
+
         if (!active) return
 
         setCurrentUser({
           email: session.email,
           accessToken: token.access_token,
-          expiresAt: Date.now() + token.expires_in * 1000,
+          expiresAt: Date.now() + token.expires_in * 1000
         })
       } catch (error) {
-        if (
-          !active ||
-          (error instanceof ApiClientError && error.status === 401)
-        ) {
+        if (!active) return
+
+        if (error instanceof ApiClientError && error.status === 401) {
+          window.dispatchEvent(
+            new Event('soundsite:unauthorized')
+          )
           return
         }
 
-        // Сетевой сбой не завершает сессию: пробуем ещё раз до истечения токена.
+        // При сетевом сбое повторяем запрос до истечения токена.
         const remainingMs = session.expiresAt - Date.now()
+
         if (remainingMs <= 100) return
 
         refreshTimer = setTimeout(
           renewSession,
-          Math.min(10_000, Math.floor(remainingMs / 2)),
+          Math.min(10_000, Math.floor(remainingMs / 2))
         )
       }
     }
 
-    const remainingMs = Math.max(0, session.expiresAt - Date.now())
-    // Для коротких тестовых TTL обновляем за 20% срока, для обычных — за минуту.
-    const refreshBeforeMs = Math.min(60_000, remainingMs / 5)
-    refreshTimer = setTimeout(renewSession, remainingMs - refreshBeforeMs)
+    const remainingMs = session.expiresAt - Date.now()
+
+    // Не планируем продление, если осталось 60 секунд или меньше.
+    if (remainingMs <= 60_000) return
+
+    // Продлеваем сессию за 60 секунд до истечения access-токена.
+    refreshTimer = setTimeout(
+      renewSession,
+      remainingMs - 60_000
+    )
 
     return () => {
       active = false
       clearTimeout(refreshTimer)
     }
   }, [currentUser])
+
+  if (isRestoringSession) {
+    return (
+      <main className="app-content" aria-busy="true">
+        <p role="status">Восстановление сессии...</p>
+      </main>
+    )
+  }
 
   return (
     <div className="app">
@@ -430,12 +492,12 @@ function App() {
 
       {currentTrack && (
         <div
-            className="global-audio-player"
-            style={
-              soundBlindWaiting
-                  ? { display: 'none' }
-                  : undefined
-            }
+          className="global-audio-player"
+          style={
+            soundBlindWaiting
+              ? { display: 'none' }
+              : undefined
+          }
         >
           <AudioPlayer
             key={currentUser?.email ?? 'guest'}
