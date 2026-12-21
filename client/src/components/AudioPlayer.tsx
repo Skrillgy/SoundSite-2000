@@ -218,7 +218,15 @@ function AudioPlayer({
 
     function handlePlay() {
         const audio = audioRef.current
-        if (!accessToken || !audio || suspended) return
+
+        if (!audio) return
+
+        if (suspended) {
+            audio.pause()
+            return
+        }
+
+        if (!accessToken) return
 
         const positionMs = Math.min(Math.floor(audio.currentTime * 1000), track.duration_ms)
         const previousSession = playbackRef.current

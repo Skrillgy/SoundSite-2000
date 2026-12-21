@@ -36,6 +36,22 @@ function setupApi({ failFirstEvent = false, failCompleted = false } = {}) {
         if (url.pathname.endsWith('/auth/login')) {
             return jsonResponse({ access_token: 'test-token', expires_in: 3600, token_type: 'bearer' })
         }
+        if (url.pathname.endsWith('/auth/refresh')) {
+            return jsonResponse({
+                error: {
+                    code: 'UNAUTHORIZED',
+                    message: 'No active session',
+                },
+            }, 401)
+        }
+
+        if (url.pathname.endsWith('/users/me')) {
+            return jsonResponse({
+                id: '550e8400-e29b-41d4-a716-446655440000',
+                email: 'user@example.com',
+                created_at: '2026-12-21T00:00:00Z',
+            })
+        }
         if (url.pathname.endsWith('/sound-blind/next')) {
             const track = url.searchParams.get('exclude_track_id') === first.id ? second : first
             return jsonResponse({
@@ -71,8 +87,8 @@ function setupApi({ failFirstEvent = false, failCompleted = false } = {}) {
 }
 
 beforeEach(() => {
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
-    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => { })
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => { })
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
 })
 
@@ -83,7 +99,7 @@ afterEach(() => {
 
 async function openSoundBlind() {
     render(<StrictMode><MemoryRouter initialEntries={['/login']}><App /></MemoryRouter></StrictMode>)
-    fireEvent.change(screen.getByLabelText('Электронная почта'), { target: { value: 'user@example.com' } })
+    fireEvent.change(await screen.findByLabelText('Электронная почта'), { target: { value: 'user@example.com' } })
     fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Войти' }))
     fireEvent.click(await screen.findByRole('link', { name: 'Sound Blind' }))
@@ -212,6 +228,67 @@ describe('Sound Blind: интеграция с общим плеером', () =>
         fireEvent.playing(audio)
         await waitFor(() => expect(sent).toHaveLength(3))
         expect(sent[2]).toMatchObject({ type: 'start', sequence: 0, track_id: first.id })
+        expect(sent[2].playback_id).not.toBe(sent[0].playback_id)
+    })
+
+    it('явный выход скрывает плеер, а повторный вход начинает новую сессию', async () => {
+        const { sent, fetched } = setupApi()
+        const audio = await openSoundBlind()
+
+        fireEvent.playing(audio)
+        advance(audio, 4)
+
+        await waitFor(() => expect(sent).toHaveLength(1))
+
+        fireEvent.click(screen.getByRole('button', {
+            name: 'Выйти из Sound Blind',
+        }))
+
+        await waitFor(() => expect(sent).toHaveLength(2))
+
+        expect(sent[1]).toMatchObject({
+            type: 'stop',
+            playback_id: sent[0].playback_id,
+            listened_ms: 4000,
+        })
+
+        const player = audio.closest<HTMLElement>('.global-audio-player')
+        expect(player?.style.display).toBe('none')
+        expect(audio.currentTime).toBe(0)
+
+        const nextRequests = fetched.filter(
+            url => url.includes('/sound-blind/next')
+        ).length
+
+        fireEvent.playing(audio)
+
+        fireEvent.click(screen.getByRole('link', {
+            name: 'Sound Blind',
+        }))
+
+        const newAudio = await screen.findByLabelText(
+            'Воспроизведение скрытого трека'
+        ) as HTMLAudioElement
+
+        expect(fetched.filter(
+            url => url.includes('/sound-blind/next')
+        ).length).toBeGreaterThan(nextRequests)
+
+        expect(newAudio.closest<HTMLElement>(
+            '.global-audio-player'
+        )?.style.display).not.toBe('none')
+
+        expect(sent).toHaveLength(2)
+
+        fireEvent.playing(newAudio)
+
+        await waitFor(() => expect(sent).toHaveLength(3))
+
+        expect(sent[2]).toMatchObject({
+            type: 'start',
+            sequence: 0,
+        })
+
         expect(sent[2].playback_id).not.toBe(sent[0].playback_id)
     })
 })
