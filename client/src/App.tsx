@@ -294,6 +294,7 @@ function App() {
               <Catalog
                 key={currentUser?.accessToken ?? 'guest'}
                 accessToken={currentUser?.accessToken}
+                onPlayTrack={handlePlayTrack}
               />
             }
           />

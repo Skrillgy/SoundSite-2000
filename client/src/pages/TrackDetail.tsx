@@ -3,6 +3,7 @@ import { Link, useParams, useLocation } from 'react-router'
 import type { Track } from '../types/Track'
 import { getTrackById } from '../api/tracks'
 import { ApiClientError } from '../api/client'
+import RecommendationList from '../components/RecommendationList'
 
 function formatDuration(durationMs: number): string {
     const totalSeconds = Math.floor(durationMs / 1000)
@@ -165,6 +166,15 @@ function TrackDetailPage({
                         )}
                     </div>
                 </div>
+            )}
+
+            {!isLoading && !error && track && (
+                <RecommendationList
+                    key={track.id}
+                    variant="similar"
+                    trackId={track.id}
+                    onPlayTrack={onPlayTrack}
+                />
             )}
         </section>
     )

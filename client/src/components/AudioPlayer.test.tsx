@@ -118,4 +118,62 @@ describe('AudioPlayer и продление сессии', () => {
             )
         })
     })
+
+    it('закрывает активное воспроизведение при размонтировании', async () => {
+        const { unmount } = render(
+            <AudioPlayer track={track} accessToken="access-token" />,
+        )
+        const audio = screen.getByLabelText(
+            'Воспроизведение: Тестовый трек',
+        ) as HTMLAudioElement
+
+        fireEvent.playing(audio)
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledWith(
+                expect.objectContaining({ type: 'start' }),
+                'access-token',
+            )
+        })
+
+        audio.currentTime = 4
+        unmount()
+
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: 'stop',
+                    track_id: track.id,
+                    sequence: 1,
+                    position_ms: 4000,
+                }),
+                'access-token',
+            )
+        })
+    })
+
+    it('сохраняет токен для очереди событий при немедленном размонтировании', async () => {
+        const { unmount } = render(
+            <AudioPlayer track={track} accessToken="access-token" />,
+        )
+        const audio = screen.getByLabelText(
+            'Воспроизведение: Тестовый трек',
+        ) as HTMLAudioElement
+
+        fireEvent.playing(audio)
+        unmount()
+
+        await waitFor(() => {
+            expect(sendListeningEvent).toHaveBeenCalledTimes(2)
+        })
+        expect(sendListeningEvent).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({ type: 'start', sequence: 0 }),
+            'access-token',
+        )
+        expect(sendListeningEvent).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({ type: 'stop', sequence: 1 }),
+            'access-token',
+        )
+    })
 })

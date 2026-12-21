@@ -56,6 +56,12 @@ function setupApi({ failFirstEvent = false, failCompleted = false } = {}) {
                 event_id: event.event_id, playback_id: event.playback_id, accepted: true,
             }, duplicate ? 200 : 201)
         }
+        if (url.pathname.endsWith('/recommendations/popular')) {
+            return jsonResponse({ items: [], total: 0, limit: 6, offset: 0 })
+        }
+        if (url.pathname.endsWith('/similar')) {
+            return jsonResponse({ items: [], total: 0, limit: 6, offset: 0 })
+        }
         if (url.pathname.endsWith('/tracks/track-1')) return jsonResponse(first)
         if (url.pathname.endsWith('/tracks/track-2')) return jsonResponse(second)
         if (url.pathname.endsWith('/tracks')) {

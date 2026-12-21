@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Track } from '../types/Track'
 import { getAllTracks } from '../api/tracks'
 import { Link } from 'react-router'
+import RecommendationList from '../components/RecommendationList'
 
 function formatDuration(durationMs: number): string {
   const totalSeconds = Math.floor(durationMs / 1000)
@@ -36,9 +37,10 @@ function TrackCover({ track }: { track: Track }) {
 
 type CatalogProps = {
   accessToken?: string
+  onPlayTrack?: (track: Track, queue: Track[]) => void
 }
 
-function Catalog({ accessToken }: CatalogProps) {
+function Catalog({ accessToken, onPlayTrack }: CatalogProps) {
 
   const [searchInput, setSearchInput] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -288,6 +290,11 @@ const [favoritesReady, setFavoritesReady] = useState(false)
           </button>
         </div>
       )}
+
+      <RecommendationList
+        variant="popular"
+        onPlayTrack={onPlayTrack}
+      />
     </section>
   )
 }

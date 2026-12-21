@@ -2,6 +2,7 @@ import type { ListeningEventType } from '../api/listening'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Track } from '../types/Track'
 import { sendListeningEvent } from '../api/listening'
+import { createUuid } from '../utils/uuid'
 
 type PlaybackSession = {
     id: string
@@ -61,6 +62,7 @@ function AudioPlayer({
     const lastSelectionId = useRef(selectionId)
     const playbackRef = useRef<PlaybackSession | null>(null)
     const latestAccessTokenRef = useRef(accessToken)
+    const lastKnownAccessTokenRef = useRef(accessToken)
     const eventQueueRef = useRef<Promise<void>>(Promise.resolve())
 
     const currentIndex = queue.findIndex(
@@ -77,24 +79,14 @@ function AudioPlayer({
         currentIndex < queue.length - 1,
     )
 
-    useEffect(() => {
-        const audio = audioRef.current
-
-        return () => {
-            audioErrorRequest.current?.abort()
-            audioErrorRequest.current = null
-            lastAutoPlayRequest.current = null
-            audio?.pause()
-        }
-    }, [])
-
     const enqueueListeningEvent = useCallback((
         session: PlaybackSession,
         type: ListeningEventType,
         positionMs: number,
+        finalAccessToken?: string,
     ) => {
         const event = {
-            event_id: crypto.randomUUID(),
+            event_id: createUuid(),
             playback_id: session.id,
             track_id: session.trackId,
             type,
@@ -108,7 +100,9 @@ function AudioPlayer({
                 if (type !== 'start' && session.nextSequence === 0) return
 
                 event.sequence = session.nextSequence
-                const token = latestAccessTokenRef.current
+                const token = finalAccessToken
+                    ?? latestAccessTokenRef.current
+                    ?? lastKnownAccessTokenRef.current
                 if (!token) return
 
                 await sendListeningEvent(event, token)
@@ -125,6 +119,7 @@ function AudioPlayer({
     const finishPlayback = useCallback((
         session: PlaybackSession,
         positionMs = session.lastPositionMs,
+        preserveAccessToken = false,
     ) => {
         if (playbackRef.current !== session) return
 
@@ -136,8 +131,34 @@ function AudioPlayer({
                 : 'stop'
 
         playbackRef.current = null
-        enqueueListeningEvent(session, type, session.lastPositionMs)
+        enqueueListeningEvent(
+            session,
+            type,
+            session.lastPositionMs,
+            preserveAccessToken ? latestAccessTokenRef.current : undefined,
+        )
     }, [enqueueListeningEvent])
+
+    useEffect(() => {
+        const mountedAudio = audioRef.current
+
+        return () => {
+            const audio = mountedAudio
+            const session = playbackRef.current
+
+            if (session) {
+                const positionMs = audio
+                    ? Math.floor(audio.currentTime * 1000)
+                    : session.lastPositionMs
+                finishPlayback(session, positionMs, true)
+            }
+
+            audioErrorRequest.current?.abort()
+            audioErrorRequest.current = null
+            lastAutoPlayRequest.current = null
+            audio?.pause()
+        }
+    }, [finishPlayback])
 
     useEffect(() => {
         if (stopRequest === lastStopRequest.current) return
@@ -210,6 +231,7 @@ function AudioPlayer({
 
     useEffect(() => {
         latestAccessTokenRef.current = accessToken
+        if (accessToken) lastKnownAccessTokenRef.current = accessToken
 
         return () => {
             latestAccessTokenRef.current = undefined
@@ -234,7 +256,7 @@ function AudioPlayer({
         }
 
         const session: PlaybackSession = {
-            id: crypto.randomUUID(),
+            id: createUuid(),
             trackId: track.id,
             durationMs: track.duration_ms,
             nextSequence: 0,
