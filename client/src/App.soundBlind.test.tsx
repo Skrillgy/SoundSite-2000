@@ -52,6 +52,17 @@ function setupApi({ failFirstEvent = false, failCompleted = false } = {}) {
                 created_at: '2026-12-21T00:00:00Z',
             })
         }
+        if (url.pathname.endsWith('/recommendations/popular')) {
+            return jsonResponse({
+                items: [], total: 0, limit: 6, offset: 0,
+            })
+        }
+
+        if (url.pathname.endsWith('/similar')) {
+            return jsonResponse({
+                items: [], total: 0, limit: 6, offset: 0,
+            })
+        }
         if (url.pathname.endsWith('/sound-blind/next')) {
             const track = url.searchParams.get('exclude_track_id') === first.id ? second : first
             return jsonResponse({
