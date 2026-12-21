@@ -83,6 +83,7 @@ function renderSoundBlind() {
             onStartTrack={onStartTrack}
             onRevealTrack={onRevealTrack}
             onStopTrack={onStopTrack}
+            onExit={vi.fn()}
         />
     )
 

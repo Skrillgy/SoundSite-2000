@@ -1,4 +1,4 @@
-import { apiRequest } from './client'
+import { apiRequest, ApiClientError } from './client'
 
 export type ListeningEventType =
     | 'start'
@@ -22,13 +22,21 @@ export type ListeningEventResponse = {
     accepted: boolean
 }
 
-export function sendListeningEvent(
+export async function sendListeningEvent(
     data: ListeningEventRequest,
     token: string,
 ): Promise<ListeningEventResponse> {
-    return apiRequest<ListeningEventResponse>('/listening-events', {
-        method: 'POST',
+    const options = {
+        method: 'POST' as const,
         body: data,
         token,
-    })
+    }
+    try {
+        return await apiRequest<ListeningEventResponse>('/listening-events', options)
+    } catch (error) {
+        // The server may have accepted the event before the connection failed.
+        // Retry with the identical payload so server-side idempotency applies.
+        if (error instanceof ApiClientError && error.status < 500) throw error
+        return apiRequest<ListeningEventResponse>('/listening-events', options)
+    }
 }
