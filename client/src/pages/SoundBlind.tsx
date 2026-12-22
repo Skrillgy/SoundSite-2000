@@ -30,6 +30,8 @@ export default function SoundBlind({
 
         setBusy(true)
         setError(null)
+        setRevealed(false)
+        setTrackDetails(null)
 
         try {
             const result = await getNextSoundBlindTrack(
@@ -39,23 +41,27 @@ export default function SoundBlind({
 
             if (currentRequest !== requestId.current) return
 
+            const details = await getTrackById(result.track_id)
+
+            if (currentRequest !== requestId.current) return
+
+            if (details.id !== result.track_id) {
+                throw new Error('Получены данные другого трека')
+            }
+
             const hiddenTrack: Track = {
-                id: result.track_id,
+                ...details,
                 title: 'Скрытый трек',
                 artist: 'Неизвестный исполнитель',
                 album: null,
                 genre: '',
-                duration_ms: result.duration_ms,
                 cover_url: null,
                 audio_url: result.audio_url,
-                license: '',
-                license_url: '',
-                source_url: '',
+                duration_ms: result.duration_ms,
             }
 
             setTrack(result)
-            setTrackDetails(null)
-            setRevealed(false)
+            setTrackDetails(details)
             onStartTrack(hiddenTrack)
         } catch {
             if (currentRequest === requestId.current) {
@@ -148,7 +154,7 @@ export default function SoundBlind({
 
                         <div className="sound-blind-content">
                             <div className={`sound-blind-cover ${revealed ? 'sound-blind-cover--revealed' : ''}`}>
-                                {revealed && trackDetails?.cover_url ? (
+                                {trackDetails?.cover_url ? (
                                     <img
                                         src={trackDetails.cover_url}
                                         alt={`Обложка: ${trackDetails.title}`}
@@ -185,7 +191,7 @@ export default function SoundBlind({
                             disabled={busy}
                             onClick={revealed ? saveFavorite : revealTrack}
                         >
-                            {revealed ? '♥' : '›'}
+                            {revealed ? <span className="sound-blind-heart sound-blind-heart--whole">❤️</span> : '›'}
                         </button>
                     </div>
 
